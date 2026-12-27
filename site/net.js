@@ -8,7 +8,7 @@ const PHS=['pre','pass','hand','air','run','ret','loose','kick','dead'],q1_=v=>M
 const ix=p=>p?S.all.indexOf(p):-1;
 
 // ---- the screen where two people find each other ----
-function lobby(){
+function lobby(){if(window.WEBSITE)return webLobby();
  lob={on:1,ask:null};const old=nick(save.nick);
  sheet(`<h2>Play a friend</h2><p id="lbs">Connecting</p><label class="fld">Your name<input id="nk" maxlength="12" autocomplete="off" value="${old}" placeholder="Coach"></label><div id="lbl"></div><p class="sm">Your friend opens this same game while signed in to Claude, then taps Play a friend. To let them in, invite them with Share first.</p><claude-share></claude-share><button class="btn b" id="bk">Back</button>`);$('sheet').className='hub';
  $('nk').oninput=()=>{save.nick=nick($('nk').value);store();hello()};$('bk').onclick=()=>{lobbyOff();title()};
@@ -24,6 +24,41 @@ function drawLobby(){
  const L=$('lbl'),key=JSON.stringify([O.map(p=>[p.peer,p.presence.nm,p.presence.ch]),lob.ask]);if(L.dataset.k==key)return;L.dataset.k=key;L.replaceChildren();
  for(const p of O){const c=p.presence.ch,inc=Array.isArray(c)&&c[0]==me.peer&&/^[a-z0-9]{6,12}$/.test(c[1]),b=document.createElement('button'),n=document.createElement('b');b.className='up'+(inc?' hot':'');n.textContent=nick(p.presence.nm)||'Coach';b.append(n,inc?'wants to play you. Tap to accept':lob.ask&&lob.ask[0]==p.peer?'Challenge sent, waiting':'Tap to challenge');
   b.onclick=()=>{audio();if(inc){hello({ac:[p.peer,c[1]]});startMP(p,c[1],0)}else{lob.ask=[p.peer,Math.random().toString(36).slice(2,10).padEnd(8,'0')];hello({ch:lob.ask});drawLobby()}};L.append(b)}}
+
+// ---- on the website two phones meet with a five character code ----
+// Behaves like the room above: each side publishes its state, the other reads the latest one.
+const CODE_='BCDFGHJKMNPQRTVWXZ23456789',code_=t=>String(t||'').toUpperCase().split('').filter(c=>CODE_.includes(c)).join('').slice(0,5);
+function wsRoom(code,how,cb){
+ const id=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>(b%36).toString(36)).join(''),me={},L=new Set();let ws=null,them=null,open=0,dead=0,tm=0,last='',at=0,t0=0;
+ const say=()=>{for(const f of L)f[0]()},end=w=>{if(dead)return;dead=1;document.removeEventListener('visibilitychange',vis);clearInterval(hb);clearTimeout(tm);for(const f of L)f[1]&&f[1](w);cb(w)};
+ const push=force=>{tm=0;if(dead||!ws||ws.readyState!=1)return;const s=JSON.stringify(me),n=performance.now();if(!force&&s==last&&n-at<900)return;ws.send(s);last=s;at=n};
+ const link=h=>{const w=ws=new WebSocket(`${location.protocol=='https:'?'wss':'ws'}://${location.host}/room/${code}?t=${id}&h=${h}`);
+  w.onopen=()=>{if(w!=ws)return;t0=0;push(1);if(!open){open=1;setTimeout(()=>{if(!dead&&w==ws&&w.readyState==1)cb('open')},0)}};
+  w.onmessage=e=>{if(w!=ws)return;if(e.data=='hi')return push(1);if(e.data=='by'){them=null;return say()}let d;try{d=JSON.parse(e.data)}catch(x){return}if(!d||typeof d!='object')return;them={peer:'them',sameTab:false,kind:'viewer',presence:d,updatedAt:performance.now()};say()};
+  w.onclose=e=>{if(w!=ws||dead)return;if(e.code==4003||e.code==4004)return end(e.code==4003?'full':'nobody');const n=performance.now();if(!t0)t0=n;if(n-t0>(open?22000:6000))return end('lost');setTimeout(()=>{if(!dead)link(open?'back':h)},open?700:1500)}};
+ const hb=setInterval(()=>push(),1000);
+ // phones cut the line while another app is open, so dial again on the way back
+ let hid=0;const vis=()=>{if(document.hidden)hid=Date.now();else if(hid&&!dead&&open&&Date.now()-hid>2500){hid=0;t0=0;const o=ws;link('back');try{o.close()}catch(e){}}};document.addEventListener('visibilitychange',vis);link(how);
+ const R={code,presence:async x=>{for(const k in x)x[k]===null?delete me[k]:me[k]=x[k];if(!tm)tm=setTimeout(push,Math.max(0,50-(performance.now()-at)))},
+  peers:()=>[{peer:'me',sameTab:true,kind:'viewer',presence:me,updatedAt:performance.now()},...(them?[them]:[])],
+  onPeers:(f,g)=>{const q=[f,g];L.add(q);return()=>L.delete(q)},join:async()=>R,leave:async()=>{if(dead)return;dead=1;document.removeEventListener('visibilitychange',vis);clearInterval(hb);clearTimeout(tm);if(ROOM==R)ROOM=null;try{ws.close(4000)}catch(e){}}};
+ return R}
+function webLobby(code='',msg=''){
+ if(ROOM){ROOM.leave();ROOM=null}lob={on:1,ask:null};
+ sheet(`<h2>Play a friend</h2><p id="lbs" role="status">${msg||(code?'Your friend is waiting. Put in your name and tap Join.':'Make a game and send your friend the invite. No account needed.')}</p><label class="fld">Your name<input id="nk" maxlength="12" autocomplete="off" value="${nick(save.nick)}" placeholder="Coach"></label>${code?'':'<button class="btn gold" id="mk_">Make a game</button><h3>Got a code?</h3>'}<div class="cdj"><input id="cj" maxlength="5" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="Game code" placeholder="Code" value="${code_(code)}"><button class="btn ${code?'gold':'b'}" id="jn">Join</button></div><button class="btn b" id="bk">Back</button>`);$('sheet').className='hub';
+ const nm=()=>{save.nick=nick($('nk').value);store()},off=()=>{$('jn').disabled=code_($('cj').value).length<5};off();$('nk').oninput=nm;$('cj').oninput=()=>{const v=code_($('cj').value);if(v!=$('cj').value)$('cj').value=v;off()};$('bk').onclick=()=>{audio();lob.on=0;title()};
+ if($('mk_'))$('mk_').onclick=()=>{audio();nm();webHost(0)};$('jn').onclick=()=>{audio();nm();webJoin(code_($('cj').value),code?Date.now()+120000:0)}}
+const LOST={full:'Two players are already in that game. Ask your friend for a new code.',nobody:'Nobody is waiting with that code. Check it, or ask your friend for a new one.',lost:'Could not connect. Check your internet and try again.'};
+function webWait(R,first){lob.un=R.onPeers(()=>{if(!lob.on||ROOM!=R)return;const p=R.peers()[1];if(p&&'nm'in p.presence)startMP(p,R.code.toLowerCase(),first)})}
+function webHost(k){const code=Array.from(crypto.getRandomValues(new Uint8Array(5)),b=>CODE_[b%26]).join('');sheet('<h2>Making your game</h2><p>One moment.</p>');$('sheet').className='hub';
+ const R=ROOM=wsRoom(code,'new',w=>{if(ROOM!=R||!lob.on)return;if(w=='full'&&k<4){ROOM=null;return webHost(k+1)}if(w!='open'){ROOM=null;return webLobby('',LOST[w])}
+  const url=location.origin+'/?join='+code;sheet(`<h2>Invite your friend</h2><p>Send the invite, or tell them this code. They open nohuddlefootball.com and tap Play a friend.</p><div class="cdb" aria-label="Game code ${code.split('').join(' ')}">${code}</div><button class="btn gold" id="iv">Send invite</button><p id="lbs" role="status" class="wt">Waiting for your friend. The game starts by itself. Keep this page open.</p><button class="btn b" id="bk">Cancel</button>`);$('sheet').className='hub';$('bk').onclick=()=>{audio();webLobby()};
+  $('iv').onclick=async()=>{audio();try{if(navigator.share)return await navigator.share({title:'No Huddle Football',text:'Play me in No Huddle Football',url})}catch(e){if(e.name=='AbortError')return}try{await navigator.clipboard.writeText(url);if($('iv'))$('iv').textContent='Link copied'}catch(e){if($('lbs'))$('lbs').textContent='Tell your friend the code above.'}}});
+ hello();webWait(R,1)}
+function webJoin(code,till,again){sheet(`<h2>Joining</h2><p>${again?'Your friend stepped away from the game page. This starts as soon as they are back.':'Finding your friend.'}</p>`+'<button class="btn b" id="bk">Cancel</button><i id="jw" hidden></i>');$('sheet').className='hub';$('bk').onclick=()=>{audio();webLobby()};
+ const R=ROOM=wsRoom(code,'join',w=>{if(ROOM!=R||!lob.on||w=='open')return;ROOM=null;if(w=='nobody'&&Date.now()<till){webJoin.t=setTimeout(()=>{if(lob.on&&!ROOM&&$('jw'))webJoin(code,till,1)},2000);return}webLobby('',LOST[w])});hello();webWait(R,0)}
+// opened from an invite link
+function invited(){if(!window.WEBSITE)return;const c=code_(new URLSearchParams(location.search).get('join'));if(c.length!=5)return;history.replaceState(null,'','/');webLobby(c)}
 
 async function startMP(p,id,first){
  lob.on=0;if(lob.un)lob.un();clearInterval(lob.tm);const n=nick(p.presence.nm)||'Coach',h=[...id].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
