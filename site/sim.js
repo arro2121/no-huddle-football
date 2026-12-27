@@ -254,7 +254,10 @@ function step_(dt){
   if(k>.2&&k<.9)for(const d of S.db){const top=d.leap>0?3.3:2.45;if(b.z<top&&!d.tried&&hyp(d.x-b.x,d.y-b.y)<(d.leap>0?1.3:.75)){d.tried=1;d.catch=.4;const r=Math.random();if(r<(d.leap>0?.2:.07))return runBack(d,'int');if(r<(d.leap>0?.95:.5))return end('inc',0,{why:'Tipped away'})}}
   if(k>=1)land()}
  else if(S.ph=='run')carry(dt);
- if(S.ph=='dead'){S.dt+=dt;for(const p of S.def)go(p,p.x,p.y,0,dt,8);if(R)go(R,R.x,R.y+(S.res.type=='td'?6:S.res.td?-6:0),(S.res.type=='td'||S.res.td)&&S.dt<.75?5:0,dt,10);for(const o of[...S.dl,...S.ol])o.push=0;
+ if(S.ph=='dead'){S.dt+=dt;for(const p of S.def)go(p,p.x,p.y,0,dt,8);
+  // whoever made the tackle goes to the ground with him, not past him
+  {const e=S.res,t=e&&e.p,o=e&&(e.type=='tackle'?S.run:e.type=='sack'?S.qb:null);if(t&&o&&t!=o&&t.team!=o.team){if(!e.at){const x=t.x-o.x,y=t.y-o.y,l=hyp(x,y)||1;e.at=1;S.tko=[x/l*.72,y/l*.72]}const k=1-Math.exp(-9*dt);t.x+=(o.x+S.tko[0]-t.x)*k;t.y+=(o.y+S.tko[1]-t.y)*k;t.vx=o.vx;t.vy=o.vy}}
+  if(R)go(R,R.x,R.y+(S.res.type=='td'?6:S.res.td?-6:0),(S.res.type=='td'||S.res.td)&&S.dt<.75?5:0,dt,10);for(const o of[...S.dl,...S.ol])o.push=0;
   if(b&&S.res.type=='inc'){b.z=Math.max(.12,b.z-dt*7);b.y+=dt*1.5}}
  apart(R,q)}
 function apart(R,q){ // keep bodies from passing through each other
@@ -294,11 +297,11 @@ function contact(R,d,rx,ry,close,held,lunge){
  if(!S.wrap&&!lunge&&k<BAL[2]){S.brk=(S.brk||0)+1;shake(R,d);R.vx*=.80;R.vy*=.80;S.wob=.38;S.grace=.16;return 0}
  if(k>BAL[3]||S.wrap&&S.wrap.n>=2){R.vx=lerp(R.vx,d.vx,.5);R.vy=lerp(R.vy,d.vy,.5);end('tackle',R.y,{p:d,hx:rx,hy:ry});return 1}
  // wrapped up: he keeps his feet and drags for as long as his balance lasts
- d.wr=1;d.dive=0;d.ox=dx/l*.62;d.oy=dy/l*.62;const T=clamp(.50-k*.42+power(R)*.32,.22,1.15);
+ d.wr=1;d.dive=0;d.ox=dx/l*.46;d.oy=dy/l*.46;const T=clamp(.50-k*.42+power(R)*.32,.22,1.15);
  if(S.wrap){S.wrap.n++;S.wrap.t=Math.min(S.wrap.t,.55)-.12;S.wrap.d=d}else{S.wrap={t:T,T,n:1,d,rx,ry,try:rnd(.35,.7)};emit('wrap',{x:R.x,y:R.y})}
  S.grace=.10;return 0}
 function drag(R,dt){const w=S.wrap;w.t-=dt;const f=clamp(w.t/w.T,0,1),sp=R.spd*(.27+.38*f)*(w.n>1?.55:1)*(.72+power(R)*.32),v=hyp(R.vx,R.vy);if(v>sp){R.vx*=sp/v;R.vy*=sp/v}
- for(const d of S.def)if(d.wr){d.push=1;const e=1-Math.exp(-16*dt);d.x+=(R.x+d.ox-d.x)*e;d.y+=(R.y+d.oy-d.y)*e;d.vx=R.vx;d.vy=R.vy}
+ for(const d of S.def)if(d.wr){d.push=1;const e=1-Math.exp(-16*dt);d.x+=R.vx*dt+(R.x+d.ox-d.x)*e;d.y+=R.vy*dt+(R.y+d.oy-d.y)*e;d.vx=R.vx;d.vy=R.vy}
  // one honest chance to rip free while only one man has him
  if(w.try&&w.t<w.T*w.try){w.try=0;if(w.n==1&&Math.random()<clamp(power(R)*(G.poss?.24:.36)-.10*(HEFT[w.d.role]||1)-(w.d==S.u?.1:0)-(S.brk||0)*.10,.01,.45))return free(R)}
  if(w.t<=0)end('tackle',Math.min(R.y+clamp(R.vy*.22,0,1.1),99.6),{p:w.d,hx:w.rx*.3,hy:Math.max(0,w.ry*.3),drag:1})}
