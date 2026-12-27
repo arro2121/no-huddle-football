@@ -32,8 +32,8 @@ h1,h2{font-weight:700;line-height:.95;margin:0}[hidden]{display:none!important}@
 #app.tk::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 70px 8px #ffc62e99}
 #rp{position:absolute;inset:0;pointer-events:none}#rp::before,#rp::after{content:"";position:absolute;left:0;right:0;height:9%;background:#000}#rp::before{top:0}#rp::after{bottom:0}#rp b{position:absolute;left:14px;top:calc(9% + 12px);background:var(--red);padding:3px 12px;border-radius:4px;font-size:22px}#rp span{position:absolute;left:0;right:0;bottom:2.6%;z-index:1;text-align:center;font-size:17px;font-weight:600;color:#d7dde6}
 #flg{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 96px);transform:translateX(-50%);background:#ffd21a;color:#1b1400;font-weight:700;font-size:17px;line-height:1;padding:7px 14px;border-radius:6px;pointer-events:none;box-shadow:0 3px 12px #0008}#pop{position:absolute;left:0;right:0;top:41%;text-align:center;pointer-events:none;font-weight:700;font-size:34px;text-shadow:0 2px 10px #000}#pop.go{animation:fl .9s ease-out forwards}@keyframes fl{0%{transform:scale(1.5);opacity:0}15%{transform:none;opacity:1}70%{opacity:1}to{transform:translateY(-26px);opacity:0}}
-#mute{position:absolute;right:8px;top:82px;width:44px;height:44px;border-radius:50%;background:#10151e99;display:grid;place-items:center}#mute svg{width:22px}
-#tip{position:absolute;left:50%;top:32%;transform:translateX(-50%);width:max-content;max-width:86%;background:#fff;color:#10151e;border-radius:6px;padding:9px 16px;font-size:19px;line-height:1.2;font-weight:600;text-align:center;pointer-events:none}#tip:empty{display:none}#app:not(.off) #tip{top:96px;transform:translateX(-50%);max-width:76%;font-size:17px;padding:6px 12px}#app:not(.off) #call{top:23%}#app.rep #bug,#app.rep #mute,#app.rep #pop,#app.rep #tip{display:none}
+
+#tip{position:absolute;left:50%;top:32%;transform:translateX(-50%);width:max-content;max-width:86%;background:#fff;color:#10151e;border-radius:6px;padding:9px 16px;font-size:19px;line-height:1.2;font-weight:600;text-align:center;pointer-events:none}#tip:empty{display:none}#app:not(.off) #tip{top:96px;transform:translateX(-50%);max-width:76%;font-size:17px;padding:6px 12px}#app:not(.off) #call{top:23%}#app.rep #bug,#app.rep #pop,#app.rep #tip{display:none}
 #call{position:absolute;left:0;right:0;top:19%;pointer-events:none;display:grid;justify-items:center}#call:empty{display:none}
 #call b{display:block;position:relative;font-size:clamp(40px,12.5vw,76px);line-height:1;font-weight:700;padding:8px 30px 10px;color:#fff;text-align:center;isolation:isolate;text-shadow:0 2px 0 #0004}
 #call b::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-10deg);background:linear-gradient(#ffffff2e,#fff0 46%,#0003),var(--cc,#1a2433);box-shadow:0 10px 30px #000a,inset 0 0 0 2px #ffffff38}
@@ -58,7 +58,7 @@ h1,h2{font-weight:700;line-height:.95;margin:0}[hidden]{display:none!important}@
 </style>
 <div id="cut"></div>
 <div id="lvb" hidden></div><div id="bug" hidden><div class="r"><div class="tm" id="t0" style="background:var(--us)"><i></i><svg id="l0" viewBox="0 0 40 40" aria-hidden="true"></svg><span id="usn">Captains</span><em id="s0">0</em></div><div class="tm" id="t1"><i></i><svg id="l1" viewBox="0 0 40 40" aria-hidden="true"></svg><span id="on"></span><em id="s1">0</em></div><div class="ck" id="ck">5:00</div></div><div class="r d"><div id="dn"></div><b id="bo"></b></div><div id="mo" title="Momentum"><i></i></div></div>
-<button id="mute" aria-label="Sound on or off"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="#fff"/><path id="wav" d="M17 9q3 3 0 6"/></svg></button>
+
 <button id="quit" aria-label="Leave the game" hidden></button><div id="hotL" hidden>Hot</div><div id="flg" hidden>Flag</div><div id="call" aria-live="polite"></div><div id="tip"></div><div id="pop"></div><div id="joy" hidden><i></i></div><button id="tk" hidden>Takeover</button><div id="rp" hidden><b>Replay</b><span>Tap to skip</span></div>
 <div id="hud"><div id="foc" hidden><span id="fl">Focus</span><i></i></div><div id="thr" hidden><button data-t="bullet">Bullet</button><button data-t="touch">Touch</button><button data-t="lob">Lob</button><button id="pump" aria-label="Pump fake">Pump</button><button id="scr" aria-label="Scramble with the quarterback">Run</button></div><div id="krt" hidden><button data-ln="-1">Left</button><button data-ln="0">Middle</button><button data-ln="1">Right</button><button id="fair">Fair catch</button></div><div id="dfb" hidden><button id="swap">Switch</button><button id="act">Hit</button></div></div>
 <div id="kick" hidden><div><div id="wd"><svg viewBox="0 0 34 34" fill="none" stroke="#ffd21a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h23M19 8l9 9-9 9"/></svg><span></span></div><div id="pw"><span>Power</span><div id="mtr"><b></b><i></i></div></div></div></div><div id="wxl"></div><div id="low" hidden><b></b><div><strong></strong><span></span></div></div><div id="vs" hidden></div>
@@ -146,12 +146,9 @@ const UPS={legs:['Fresh legs','Your receivers and backs run faster.'],line:['Bet
 let save={run:null,best:0,mute:false,seen:{}};try{Object.assign(save,JSON.parse(localStorage.getItem('finaldrive2')||'{}'))}catch(e){}
 const store=()=>{try{localStorage.setItem('finaldrive2',JSON.stringify(save))}catch(e){}};
 // ---------- Sound ----------
-let ac,nb,bed;
-function audio(){if(!ac){try{ac=new(window.AudioContext||webkitAudioContext)();nb=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate);const d=nb.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.6+(Math.random()*2-1)*.4;d[i]=l}const o=ac.createBufferSource(),f=ac.createBiquadFilter();bed=ac.createGain();o.buffer=nb;o.loop=true;f.type='bandpass';f.frequency.value=620;f.Q.value=.5;bed.gain.value=0;o.connect(f).connect(bed).connect(ac.destination);o.start();{const o2=ac.createBufferSource(),f2=ac.createBiquadFilter(),g2=ac.createGain(),l=ac.createOscillator(),lg=ac.createGain();o2.buffer=nb;o2.loop=true;o2.playbackRate.value=.83;f2.type='bandpass';f2.frequency.value=1500;f2.Q.value=.9;g2.gain.value=.35;l.frequency.value=.23;lg.gain.value=.16;l.connect(lg).connect(g2.gain);l.start();o2.connect(f2).connect(g2).connect(bed);o2.start()}roar(.05)}catch(e){}}if(ac&&ac.state=='suspended')ac.resume().catch(()=>{})}
-function roar(v,t=.4){if(bed)bed.gain.setTargetAtTime(save.mute?0:v,ac.currentTime,t)}
-function tone(f,g,d,v,ty='sine',at=0){if(!ac||save.mute)return;const t=ac.currentTime+at,o=ac.createOscillator(),q=ac.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(g,t+d);q.gain.setValueAtTime(v,t);q.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(q).connect(ac.destination);o.start(t);o.stop(t+d)}
-function noise(d,v,f){if(!ac||save.mute)return;const t=ac.currentTime,o=ac.createBufferSource(),q=ac.createGain(),b=ac.createBiquadFilter();o.buffer=nb;b.type='lowpass';b.frequency.value=f;q.gain.setValueAtTime(v,t);q.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(b).connect(q).connect(ac.destination);o.start(t);o.stop(t+d)}
-let bt=0,bn=0;function stomp(dt){if((bt-=dt)>0)return;bt=.42;const i=bn++%4;if(i<2){tone(74,44,.2,.34);noise(.12,.28,260)}else if(i==2)noise(.07,.34,3200)}
+
+// the game is silent; these stay as empty hooks so play code does not change
+function audio(){}function roar(){}function tone(){}function noise(){}function stomp(){}
 const whistle=()=>{for(let i=0;i<5;i++)tone(2500+(i%2)*130,2480,.09,.05,'square',i*.05)};
 // ---------- Screen text ----------
 const mmss=t=>{t=Math.ceil(t);return(t/60|0)+':'+String(t%60).padStart(2,'0')},ord=['','1st','2nd','3rd','4th'];
@@ -166,7 +163,7 @@ function art(p){const f=(x,y)=>`${(60+x*3).toFixed(1)},${(64-y*1.75).toFixed(1)}
 function dart(k){const e=(x,y,a,b)=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="#3f7bff66" stroke="#8fb4ff" stroke-width="1.4"/>`,l=(x,y,X,Y)=>`<path d="M${x} ${y}L${X} ${Y}" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="${X}" cy="${Y}" r="3" fill="#fff"/>`,A={c3:e(20,14,16,9)+e(60,12,18,9)+e(100,14,16,9)+e(38,34,11,6)+e(82,34,11,6),c2:e(32,12,25,9)+e(88,12,25,9)+e(14,35,11,6)+e(46,35,11,6)+e(74,35,11,6)+e(106,35,11,6),man:e(60,11,20,8)+[14,34,86,106].map(x=>l(x,24,x,40)).join(''),press:e(60,11,20,8)+[14,34,86,106].map(x=>l(x,37,x,43)).join(''),blitz:[40,52,68,80].map(x=>l(x,16,60+(x-60)*.4,44)).join('')+l(14,28,14,40)+l(106,28,106,40),stuff:[30,42,54,66,78,90].map(x=>l(x,30,x,42)).join('')+e(60,11,16,7)};return`<svg viewBox="0 0 120 48" aria-hidden="true"><path d="M4 45H116" stroke="#ffffff66" stroke-width="1.5"/>${A[k]}</svg>`}
 // ---------- Flow ----------
 let deck=[],wait=0,plan=null,meter=null,hold=0,frz=0;
-const show=o=>{for(const k of['pre','thr','dfb','foc','kick','krt'])$(k).hidden=!o[k];$('gs').hidden=true;$('mute').hidden=!(home||o.pre);$('quit').hidden=home||!o.pre||!!MP;$('thr').className='';$('wxl').hidden=!o.pre};
+const show=o=>{for(const k of['pre','thr','dfb','foc','kick','krt'])$(k).hidden=!o[k];$('gs').hidden=true;$('quit').hidden=home||!o.pre||!!MP;$('thr').className='';$('wxl').hidden=!o.pre};
 function cut(){cp.cut=1;snapRigs();const c=$('cut');c.className='';void c.offsetWidth;c.className='go'}
 function low(p,line){const e=$('low');if(!p||p===true){e.hidden=true;return}const q=rigOf(S.all.indexOf(p));e.children[0].textContent=q.no;e.children[1].children[0].textContent=q.nm[0]+q.nm.slice(1).toLowerCase();e.children[1].children[1].textContent=line;e.style.setProperty('--lc',q.t?foe()[1]:us());e.hidden=false;e.className='';void e.offsetWidth;e.className='go'}
 // season-style player lines, kept for the game
@@ -248,7 +245,7 @@ cv.onpointerup=lift;cv.onpointercancel=lift;
 const held={};function keys(){if(!G.poss)return;const x=(held.ArrowLeft?1:0)-(held.ArrowRight?1:0),y=(held.ArrowDown?1:0)-(held.ArrowUp?1:0),l=hyp(x,y);if(l)S.joy={x:x/l,y:y/l};else if(!ptr)S.joy=null}
 addEventListener('keydown',e=>{if(home||!S)return;held[e.key]=1;keys();if(G.poss){if(e.key==' ')action();if(e.key=='s')swap();if(e.key=='t')takeover();return}const k={ArrowLeft:-1,ArrowRight:1,ArrowUp:0}[e.key];if(S.ph=='run'&&k!==undefined)move(k);if(S.ph=='run'&&e.key=='ArrowDown')qbSlide();if(S.ph=='pass'&&e.key=='r')scramble();if(S.ph=='pass'){if(k)slide(k);const t={1:'bullet',2:'touch',3:'lob'}[e.key];if(t){S.type=t;types()}}});
 addEventListener('keyup',e=>{delete held[e.key];if(!home&&S)keys()});
-const mic=()=>$('wav').setAttribute('d',save.mute?'M17 9l5 6M22 9l-5 6':'M17 9q3 3 0 6');mic();$('mute').onclick=()=>{save.mute=!save.mute;store();mic();audio();roar(.05)};
+
 // ---------- What just happened ----------
 function handle(){logEv();for(const e of ev){const D=G.poss==1;
  if(e.e=='snap'){tone(180,120,.08,.2);noise(.25,.35,500);roar(.1);if(!D&&S.ph=='pass')types()}
@@ -262,7 +259,7 @@ function handle(){logEv();for(const e of ev){const D=G.poss==1;
  if(e.e=='broke'){noise(.14,.7,500);kickUp(e.x,e.y,14,2.4);cp.s=.1;if(D)pop('Broken tackle');else pop('Broke free')}
  if(e.e=='wrap'){noise(.12,.6,420);tone(95,48,.10,.3);cp.s=Math.max(cp.s,.07);roar(.2,.2);if(!D&&(save.seen.wrap||0)<4){save.seen.wrap=(save.seen.wrap||0)+1;pop('Swipe to fight')}else if(!D)gain(.03)}
  if(e.e=='fight'){noise(.14,.4,600);if(!D)pop('Keeps driving')}
- if(e.e=='big'){try{navigator.vibrate&&!save.mute&&navigator.vibrate(35)}catch(_){}frz=.16;cp.s=.42;noise(.3,1.3,300);tone(80,26,.35,.9);kickUp(e.x,e.y,46,4);pop('Big hit');gain(.3)}
+ if(e.e=='big'){try{navigator.vibrate&&navigator.vibrate(35)}catch(_){}frz=.16;cp.s=.42;noise(.3,1.3,300);tone(80,26,.35,.9);kickUp(e.x,e.y,46,4);pop('Big hit');gain(.3)}
  if(e.e=='fumble'){call('Fumble','Run to the ball','#c2243a');roar(.5,.05);show({dfb:1});gain(.2)}
  if(e.e=='steal'){call(e.how=='int'?'Picked off':'Got it','Run it back','#c2243a');roar(.55,.05);frz=.12;show({dfb:1});gain(.45)}
  if(e.e=='juke'||e.e=='leap')noise(.14,.25,1500);if((e.e=='juke'||e.e=='truck')&&S.run)kickUp(S.run.x,S.run.y,12,2.2);if(e.e=='shove')noise(.08,.4,500);

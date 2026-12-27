@@ -86,17 +86,19 @@ function arc(q,a,T){const z0=2.2,z1=S.type=='lob'?2.2:1.5;return{z0,vz:(z1-z0)/T
 function throwTo(a,err=0){S.thr=1;const q=S.qb,r=err*Math.sqrt(Math.random()),n=rnd(6.283),x=a.x+Math.cos(n)*r,y=a.y+Math.sin(n)*r,T=airT(hyp(x-q.x,y-q.y));
  S.ball={x0:q.x+.35,y0:q.y+.5,x:q.x,y:q.y,z:2.2,tx:x,ty:y,T,t:0,type:S.type,...arc(q,a,T)};S.ph='air';S.aim=null;q.arm=.5;
  let b=null,bd=99;for(const w of S.wr){if(w.role=='rb')continue;const c=lead(w,T),d=hyp(c.x-x,c.y-y);if(d<bd){bd=d;b=w}}S.ball.w=b;S.def.forEach(d=>{d.re=S.lag*rnd(.7,1.3)+(d.bite>0?.3:0);d.tried=0});
- {const h=S.dl.find(d=>!d.gone&&!d.fall&&hyp(d.x-q.x,d.y-q.y)<1.7);if(h&&Math.random()<(G.poss?.03:.07))flagOn('Roughing the passer','d',{y:15,tack:1,first:1,x:q.x,fy:q.y});else if(!G.poss&&S.t>4.4&&!S.scr&&Math.random()<.14)flagOn('Holding','o',{y:10,x:q.x+1,fy:G.los})}
+ {const h=S.dl.find(d=>!d.gone&&!d.fall&&hyp(d.x-q.x,d.y-q.y)<1.7);if(h&&Math.random()<(G.poss?.03:.07)*pace())flagOn('Roughing the passer','d',{y:15,tack:1,first:1,x:q.x,fy:q.y});else if(!G.poss&&S.t>4.4&&!S.scr&&Math.random()<.14)flagOn('Holding','o',{y:10,x:q.x+1,fy:G.los})}
  if(G.poss==1||live2())pickNear(x,y);emit('throw')}
 function pumpFake(a){if(!S.pump||S.ph!='pass')return;S.pump=0;S.qb.arm=.3;for(const d of S.db){if(d.rush)continue;const r=hyp(d.x-a.x,d.y-a.y);if(d.z?r<16:r<8&&Math.random()<.5){d.bite=d.z?.8:.5;d.bx=a.x;d.by=a.y}}emit('pump')}
 function end(type,y,o){if(S.ph=='dead')return;S.ph='dead';S.res={type,y,...o};S.dt=0;lateFlag();S.pen=S.flag?ruling(S.flag):null;emit('end',S.res)}
 // ---- penalties: side 'o' or 'd', yards, spot = where a pass foul happened, tack = added to the end of the play, first = automatic first down ----
 const refsOn=()=>!live2()&&!G.pat&&!S.ko&&S.ph!='kick'&&!S.k,easy=()=>G.nd!==undefined&&G.left!==undefined;
-function flagOn(n,side,o){if(S.flag||!refsOn())return 0;if(side=='o'&&!G.poss&&easy())return 0;S.flag={n,side,y:0,...o};emit('flag',{n,side,x:o.x||0,fy:o.fy||G.los});return 1}
-function lateFlag(){const r=S.res,b=S.ball,R=Math.random();if(S.flag||!refsOn())return;
- if(r.type=='inc'&&b&&r.why=='Broken up'&&R<(G.poss?.06:.17))flagOn('Pass interference','d',{spot:b.ty,first:1,x:b.tx,fy:b.ty});
- else if(r.type=='tackle'&&r.p&&!r.slide&&S.run&&R<.014)flagOn('Face mask','d',{y:15,tack:1,first:1,x:S.run.x,fy:r.y});
- else if(G.poss&&r.type!='inc'&&r.type!='sack'&&r.type!='pen'&&R>.965)flagOn('Holding','o',{y:10,x:rnd(-3,3),fy:G.los+1})}
+// full games are called to about three flags: the refs look harder when they are behind that pace, and stop there
+function pace(){if(easy())return 1;const n=G.st.fl||0;return n>2?0:G.ot?1:clamp(1+(4.4*(1-G.clock/300)-n)*2.2,.3,14)}
+function flagOn(n,side,o){if(S.flag||!refsOn()||!pace())return 0;if(side=='o'&&!G.poss&&easy())return 0;S.flag={n,side,y:0,...o};G.st.fl=(G.st.fl||0)+1;emit('flag',{n,side,x:o.x||0,fy:o.fy||G.los});return 1}
+function lateFlag(){const r=S.res,b=S.ball,R=Math.random(),k=pace();if(S.flag||!refsOn())return;
+ if(r.type=='inc'&&b&&r.why=='Broken up'&&R<(G.poss?.06:.17)*k)flagOn('Pass interference','d',{spot:b.ty,first:1,x:b.tx,fy:b.ty});
+ else if(r.type=='tackle'&&r.p&&!r.slide&&S.run&&R<.014*k)flagOn('Face mask','d',{y:15,tack:1,first:1,x:S.run.x,fy:r.y});
+ else if(G.poss&&r.type!='inc'&&r.type!='sack'&&r.type!='pen'&&R>1-.035*k)flagOn('Holding','o',{y:10,x:rnd(-3,3),fy:G.los+1})}
 // what the play is worth to the team with the ball
 function worth(y,first,down){return y>=100?1000:down>4&&!first?-900:y+(first?25:0)-(down-G.down)*4}
 function ruling(F){const r=S.res,T=r.type,L=G.los,lost=T=='int'||T=='ret'||T=='fg',at=T=='inc'||T=='pen'?L:r.y,lv=easy();let P;
@@ -156,8 +158,8 @@ const DIFN=['Rookie','Pro','All-Pro'],dif=()=>live2()?1:LDIF>=0?LDIF:typeof save
 // the other coach keeps notes: what you call a lot, he starts to expect
 function note(P){const t=G.tend=G.tend||{},h=G.last5=G.last5||[];for(const k in t)t[k]*=.86;t[P.k]=(t[P.k]||0)+1;const n=h.filter(x=>x==P.n).length;h.push(P.n);if(h.length>5)h.shift();return n}
 function snap(){const P=S.play;S.t=0;S.read=0;
- if(refsOn()){const R=Math.random();if(R<(G.poss?.022:.009)&&flagOn('False start','o',{y:5,x:rnd(-3,3),fy:G.los})){S.ph='pass';for(const p of S.all)p.vx=p.vy=0;return end('pen',G.los,{})}
-  if(R>(G.poss?.988:.95)&&S.dl.some(d=>!d.gone)&&flagOn('Offside','d',{y:5,free:1,x:rnd(-3,3),fy:G.los})){const d=S.dl.filter(d=>!d.gone)[0];d.y-=.9;d.beat-=.7}}
+ if(refsOn()){const R=Math.random(),k=pace();if(R<(G.poss?.022:.009)*k&&flagOn('False start','o',{y:5,x:rnd(-3,3),fy:G.los})){S.ph='pass';for(const p of S.all)p.vx=p.vy=0;return end('pen',G.los,{})}
+  if(R>1-(G.poss?.012:.05)*k&&S.dl.some(d=>!d.gone)&&flagOn('Offside','d',{y:5,free:1,x:rnd(-3,3),fy:G.los})){const d=S.dl.filter(d=>!d.gone)[0];d.y-=.9;d.beat-=.7}}
 if(!G.poss&&!live2()&&!G.pat){const n=note(P);if(n&&Math.random()<.3+n*.25+S.de*.2){S.read=1;S.lag*=.62;S.dl.forEach(d=>d.beat-=.35);emit('knew')}}
  if(P.pa){const k=G.poss?(S.guess=='pass'?.25:.6):lerp(1.05,.55,S.de)*(S.read?.4:1);for(const d of S.db)if(d!=S.u&&!d.rush&&(d.role=='lb'||d.role=='s'&&Math.random()<.5)){d.bite=k*(d.role=='s'?.6:1);d.bx=d.x*.5;d.by=G.los+(d.role=='s'?9:1.2)}}
  for(const p of S.all)p.vx=p.vy=0;S.qb.tx=0;if(P.run!==undefined){S.ph='hand';S.rb=1;S.qb.tx=S.wr[1].x*.45}else S.ph='pass';
