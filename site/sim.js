@@ -35,7 +35,7 @@ const THROWS={bullet:{n:'Bullet',T:d=>.24+d/35,err:1.1},touch:{n:'Touch',T:d=>.4
 
 const KN={ws:.42,cs:.85,lag:.4,dl:.03,hold:1.15,tell:.17,con:.12,hit:.09};
 let G=null,S=null,ev=[],MODE='';const foe=()=>G.foe||TEAMS[(HT+G.lv*7)%32],live2=()=>typeof MP!='undefined'&&!!MP;
-const emit=(e,o)=>ev.push({e,...o}),up=k=>(G.ups||{})[k]||0;
+const emit=(e,o)=>ev.push({e,...o}),up=k=>(G.ups||{})[k]||0,opu=k=>(G.oup||{})[k]||0;
 function newGame(lv,ups,g){G=Object.assign({lv,ups:ups||{},sc:[0,0],clock:300,pat:0,wind:Math.round(rnd(-1,1)*[9,7,16,13][(lv-1)%4]),poss:0,los:35,first:45,down:1,ot:0,mo:0,st:{yd:0,int:0,sack:0,td:0,hit:0}},g||{});S={type:'touch',guess:'',call:'c3',play:PLAY0};lineup()}
 function man(team,role,x,y,spd,o){return{team,role,x,y,vx:0,vy:0,spd,h:team?Math.PI:0,fall:0,stun:0,arm:0,catch:0,ph:rnd(6),...o}}
 function lineup(play,cov){
@@ -47,9 +47,9 @@ function lineup(play,cov){
  S.qb=man(0,'qb',0,L-5,5.2,{tx:0});
  S.ol=[-3.4,-1.7,0,1.7,3.4].map(x=>man(0,'ol',x,L-.8,4.6));
  const FM=FORMS[P.f]||FORMS.spread;S.wr=FM.p.map(([x,bk],i)=>{const b=run&&i==1,f=!mine&&!run&&i==1&&S.fake&&bk<4;return man(0,b?'rb':'wr',b?(P.run>0?-1.9:1.9):f?S.fake*1.9:x,L-(b||f?5.3:bk),ws,{i,s:Math.sign(x),leg:0,x0:x,y0:L,bk:b||f||bk>4?1:0})});
- const cs=(mine?lerp(7.75,8.6,de)+X*KN.cs:lerp(7.55,7.6,hard)+up('cover')*.2),z=c=='c3'||c=='c2';
- S.lag=mine?lerp(.33,.12,de)*(1-X*KN.lag):.48+X*KN.dl-up('cover')*.06;
- const hold=mine?up('line')*.5:lerp(.35,1.15,hard)+X*KN.hold-up('rush')*.35;
+ const cs=(mine?lerp(7.75,8.6,de)+X*KN.cs+opu('cover')*.22:lerp(7.55,7.6,hard)+up('cover')*.2),z=c=='c3'||c=='c2';
+ S.lag=mine?lerp(.33,.12,de)*(1-X*KN.lag)-opu('cover')*.05:.48+X*KN.dl-up('cover')*.06;
+ const hold=mine?up('line')*.5-opu('rush')*.4:lerp(.35,1.15,hard)+X*KN.hold-up('rush')*.35;
  S.dl=[-4.4,-1.5,1.5,4.4].map((x,i)=>man(1,'dl',x,L+.8,5.5+de*.5,{beat:rnd(lerp(3.3,2.6,de),lerp(6,4.5,de))+hold,ol:S.ol[i<2?i:i+1]}));
  const lbY=c=='blitz'?2.4:c=='stuff'?2.8:4.8,lb=[-3.4,3.4].map(x=>man(1,'lb',x,L+lbY,7));
  const off=c=='press'?1.3:z?6.5:rnd(3,4.6),cb=[-12.6,12.6,-7.4].map((x,i)=>man(1,'cb',c=='stuff'&&i==2?-6:x*.98,Math.min(105,L+(i==2?(c=='stuff'?2.6:z?4.6:off):off)),cs));
