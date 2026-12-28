@@ -50,7 +50,7 @@ function man(team,role,x,y,spd,o){return{team,role,x,y,vx:0,vy:0,spd,h:team?Math
 function lineup(play,cov){
  const L=G.los,hard=G.hd!==undefined?G.hd:live2()?(G.lv-1)/9:clamp((G.lv-1)/9*.75+DH[dif()],0,1),mine=G.poss==0,X=live2()?0:EDGE[dif()];S.X=X;
  const oe=mine?0:.06+.94*hard,de=mine?hard:.3; // how good each side is
- Object.assign(S,{ph:'pre',lk:0,lw:0,lc:0,spin:0,hurd:0,vm:0,gold:0,gt:0,gz:0,lock:0,flag:null,pen:null,t:0,ball:null,run:null,res:null,focus:1,moves:2+(hard>.4),fat:0,ft:0,mcd:0,aim:null,safe:0,steer:0,burst:0,rb:0,pump:1,joy:null,k:null,qbT:0,why:'',oe,de,tell:null,tk:0,gap:rnd()<.5?-1:1,gapT:.9,big:0,loose:null,hot:0,wob:0,scr:0,ko:0,thr:0,wrap:null,stiff:null,brk:0,vt:0,vs:0,as:0,rn:undefined,sv:null,cst:'',qy:G.los-8.2});
+ Object.assign(S,{ph:'pre',lk:0,lw:0,wf:0,lc:0,spin:0,hurd:0,vm:0,gold:0,gt:0,gz:0,lock:0,flag:null,pen:null,t:0,ball:null,run:null,res:null,focus:1,moves:2+(hard>.4),fat:0,ft:0,mcd:0,aim:null,safe:0,steer:0,burst:0,rb:0,pump:1,joy:null,k:null,qbT:0,why:'',oe,de,tell:null,tk:0,gap:rnd()<.5?-1:1,gapT:.9,big:0,loose:null,hot:0,wob:0,scr:0,ko:0,thr:0,wrap:null,stiff:null,brk:0,vt:0,vs:0,as:0,rn:undefined,sv:null,cst:'',qy:G.los-8.2});
  S.play=play||S.play;if(cov)S.call=cov;const P=S.play,run=P.run!==undefined,c=S.call;
  const ws=mine?8+up('legs')*.28:lerp(8.1,8.8,hard)+X*KN.ws;
  S.qb=man(0,'qb',0,L-5,5.2,{tx:0});
@@ -72,7 +72,7 @@ function lineup(play,cov){
  if(c=='c3'){cb[0].z=[-12,L+15,9];cb[1].z=[12,L+15,9];sf.z=[0,L+18,10];cb[0].deep=cb[1].deep=sf.deep=1;cb[2].z=[-10,L+6,7];lb[0].z=[-3,L+7.5,6];lb[1].z=[8,L+6.5,7]}
  if(c=='c2'){cb[0].z=[-13,L+6,8];cb[1].z=[13,L+6,8];cb[2].z=[-9,L+18,11];sf.z=[9,L+18,11];cb[2].deep=sf.deep=1;cb[2].y=Math.min(106,L+13);lb[0].z=[-4.5,L+7,6];lb[1].z=[4.5,L+7,6]}
  S.off=[S.qb,...S.ol,...S.wr];S.def=[...S.dl,...S.db];S.all=[...S.off,...S.def];S.u=mine&&!live2()?null:lb[0];
- S.me=null;S.cbT=undefined;if(MODE=='cr'&&G.cr&&G.poss&&G.cr.def)crLine();
+ S.me=null;S.cbT=undefined;if(MODE=='cr'&&G.cr&&G.poss&&G.cr.def)crLine();else if(MODE=='cr'&&G.cr&&!G.poss&&G.cr.pos=='WR')crLineW();
  // early levels are played against fewer defenders
  if(mine&&G.nd){const K=[sf,lb[0],cb[0],lb[1],S.dl[1],cb[1],S.dl[2],cb[2],S.dl[0],S.dl[3]];K.slice(G.nd).forEach(d=>d.gone=1);away()}
 }
@@ -83,7 +83,7 @@ function route(w,dt){
  tx=clamp(tx,-HX+1.2,HX-1.2);ty=Math.min(ty,108.5);if(!last&&hyp(tx-w.x,ty-w.y)<.9)w.leg++;
  go(w,tx,ty,w.spd*(stop?.85:1)*(w.jam>0?.45:1),dt,24);
 }
-function lead(w,T){const c={...w,jam:0};for(let t=0;t<T;t+=.05)route(c,.05);return c}
+function lead(w,T){if(w==S.me&&S.wf&&!G.poss)return{...w,x:clamp(w.x+w.vx*T*.92,-HX+.6,HX-.6),y:Math.min(w.y+w.vy*T*.92,109)};const c={...w,jam:0};for(let t=0;t<T;t+=.05)route(c,.05);return c}
 const airT=d=>THROWS[S.type].T(d);
 // Aiming. You choose the exact spot; the nearest receiver only tugs it slightly.
 function aimAt(tx,ty){const q=S.qb;tx=clamp(tx,-HX-4,HX+4);ty=clamp(ty,q.y+3,Math.min(q.y+60,109.5));
@@ -149,11 +149,11 @@ function chaos(dt){
 function howCatch(b){const w=b.w;if(!w||S.ko)return;if(S.gold){b.how=S.cst=['one','one','high'][rnd(3)|0];b.t1=b.t;b.dz=2.72-(b.type=='lob'?2.2:1.5);return}const left=b.T-b.t,d=hyp(b.tx-w.x,b.ty-w.y),miss=d-w.spd*1.06*left,n=S.db.reduce((m,c)=>Math.min(m,c.fall?9:hyp(c.x+c.vx*left*.6-b.tx,c.y+c.vy*left*.6-b.ty)),9),v=hyp(w.vx,w.vy),bx=b.tx-b.x0,by=b.ty-b.y0,away=v>4?(w.vx*bx+w.vy*by)/v/(hyp(bx,by)||1):0;
  b.how=miss>.85?'dive':Math.abs(b.tx)>HX-1.5&&Math.abs(b.tx)<HX+.3?'toe':n<1.7&&b.type!='bullet'?'high':away>.80&&b.type!='bullet'?'over':miss>.45||v>6&&Math.random()<.16?'one':b.type=='bullet'&&Math.random()<.35?'low':n<1.5?'high':'catch';S.cst=b.how;b.t1=b.t;b.dz=({high:2.72,toe:2.5,one:2.3,over:2.0,low:.95,dive:.55}[b.how]||1.6)-(b.type=='lob'?2.2:1.5)}
 // a perfect throw still has to be caught: the ring closes in slow motion and the window is small
-const GTAP=.055,slowOff=()=>!!live2()||typeof calm!='undefined'&&!!calm,GS=()=>slowOff()?.7:.42,GW=()=>slowOff()?.05:MODE=='cr'&&G.cr&&G.cr.vis>97?.025:.021;
+const GTAP=.055,slowOff=()=>!!live2()||typeof calm!='undefined'&&!!calm,GS=()=>slowOff()?.7:.42,GW=()=>slowOff()?.05:S.me&&!G.poss?.016:MODE=='cr'&&G.cr&&G.cr.vis>97?.025:.021;
 function catchTap(){const b=S.ball;if(S.ph!='air'||S.fair||G.poss&&!live2()||!b||b.jq)return;if(S.gold){const r=b.T-b.t;if(r>GS())return;const e=Math.abs(r-GTAP),w=GW();b.jq=e<w?2:e<w*2.2?1:-1;emit('ctap',{q:b.jq,g:1});return}const r=Math.abs(b.T-b.t-.10);b.jq=r<.085?2:r<.2?1:-1;emit('ctap',{q:b.jq})}
 function land(){
  const b=S.ball,q=S.qb,near=a=>a.map(p=>[p.stun>0?99:hyp(p.x-b.tx,p.y-b.ty),p]).sort((p,q)=>p[0]-q[0])[0],[o,w]=near(S.wr.filter(w=>w.role!='rb')),[d,c]=near(S.db),h=G.poss==0?up('hands'):0,u=S.u;
- /* on the green circle and tapped on time: nobody else has a chance at it. Mistimed, it is a normal ball */if(S.gold&&!(b.jq==2&&b.w)){S.gold=0;S.lost=1}if(S.gold){const W=b.w;W.x=lerp(W.x,b.tx,.7);W.y=lerp(W.y,b.ty,.7);for(const c of S.db)if(hyp(c.x-W.x,c.y-W.y)<1.9)c.stun=Math.max(c.stun||0,.75);S.cst=b.how||'one';S.gt=.95;if(b.ty>=100){S.run=W;W.catch=1;return end('td',100,{how:'catch',gold:1})}return start(W,.97)}
+ /* on the green circle and tapped on time: nobody else has a chance at it. Mistimed, it is a normal ball */if(S.gold&&!(b.jq==2&&b.w&&!(b.w==S.me&&hyp(b.w.x-b.tx,b.w.y-b.ty)>2.4))){S.gold=0;S.lost=1}if(S.gold){const W=b.w;W.x=lerp(W.x,b.tx,.7);W.y=lerp(W.y,b.ty,.7);for(const c of S.db)if(hyp(c.x-W.x,c.y-W.y)<1.9)c.stun=Math.max(c.stun||0,W==S.me?.2:.75);S.cst=b.how||'one';S.gt=.95;if(b.ty>=100){S.run=W;W.catch=1;return end('td',100,{how:'catch',gold:1})}return start(W,W==S.me?.6:.97)}
  if(Math.abs(b.tx)>HX||b.ty>110)return end('inc',0,{why:'Out of bounds'});
  if(u&&u.jq){const r=hyp(u.x-b.tx,u.y-b.ty);if(r<2.1+xp_('ball')*.16+(S.tk>0?.6:0)){u.catch=.6;if(u.jq==2&&r<Math.min(1.4+xp_('ball')*.14,o+.2+Math.max(0,xp_('ball'))*.1)+(S.tk>0?.8:0))return b.ty>=100?end('int',b.ty,{p:u}):runBack(u,'int');if(Math.random()<(u.jq==2?1:.85))return end('inc',0,{why:u.jq==2?'Perfect swat':'Swatted away',mine:1})}}
  const J=!G.poss&&b.jq>0?b.jq:0;
@@ -241,8 +241,9 @@ function step_(dt){
  for(const w of S.wr){if(w==R&&S.ph!='dead')continue;
   if(w.role=='rb'&&S.ph=='hand'){const D=S.play.draw?1:.42;if(S.t<D*.6)go(w,w.x,w.y,0,dt);else go(w,q.x+(S.play.run>0?-.5:.5),q.y+.2,6,dt,30);if(S.t>D){start(w,.9);w.catch=0;S.grace=.05}}
   else if(S.ph=='hand'&&w.bt)go(w,lerp(w.bt.x,S.wr[1].x,.2),w.bt.y-.5,w.spd,dt,24);
+  else if(S.ph=='pass'&&w==S.me&&!G.poss)wrMove(w,dt);
   else if(S.ph=='pass'||S.ph=='hand')route(w,dt);
-  else if(S.ph=='air'){if(w==b.w){const d=hyp(b.tx-w.x,b.ty-w.y),tl=Math.max(.08,b.T-b.t);go(w,b.tx,b.ty,Math.min(w.spd*1.06,d/tl+.6),dt,34)}else route(w,dt)}
+  else if(S.ph=='air'){if(w==b.w&&w==S.me&&S.joy)go(w,clamp(w.x+S.joy.x*6,-HX+.3,HX-.3),Math.min(w.y+S.joy.y*6,109.6),w.spd*1.08*hyp(S.joy.x,S.joy.y),dt,30);else if(w==b.w){const d=hyp(b.tx-w.x,b.ty-w.y),tl=Math.max(.08,b.T-b.t);go(w,b.tx,b.ty,Math.min(w.spd*1.06,d/tl+.6),dt,34)}else route(w,dt)}
   else if(R&&S.ph=='run'){const t=w.bt;if(t){go(w,lerp(t.x,R.x,.32),lerp(t.y-.5,R.y,.22),w.spd*1.04,dt,26);w.blk=t}else go(w,w.x,w.y+4,w.spd*.7,dt)}
   else go(w,w.x,w.y,0,dt)}
  R=S.run; // a handoff may just have happened

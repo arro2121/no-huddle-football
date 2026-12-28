@@ -195,7 +195,7 @@ function restOf(d){const g=G,sc=g.sc.slice();let t=g.ot?0:g.clock,p=g.poss,near=
 const canSim=()=>!MP&&(MODE=='fr'||MODE=='cr'||MODE=='run');
 function simRest(){if(!canSim())return;intro=0;$('vs').hidden=true;$('sheet').hidden=true;const s0=G.sc.slice(),d=MODE=='fr'?(str(FR.me)-str(G.op))*.022:MODE=='cr'?(CR.tm[CR.ht]-CR.tm[G.op])*.1+(ovr()-stg().par)/300+(1-path_().h)*.05:.03-G.lv*.012,R=restOf(d),f=R.f;
  if(MODE=='fr'){for(const[t,pl]of[[0,FR.ros],[1,FR.tm[G.op].pl]]){const B=box(pl,R.sc[t]-s0[t]);for(const s in B){const o={};for(const k in B[s]){const v=B[s][k];o[k]=/^(pt|rt|ct|td|t|fg|xp|xa|it)$/.test(k)?v:k=='fa'?Math.max(v*f|0,B[s].fg||0):Math.round(v*f)}plus(G.ps[t+':'+s]=G.ps[t+':'+s]||{},o)}}}
- let half=0;if(MODE=='cr'){const x=crFake(),n=Math.max(0,(R.sc[0]-s0[0])/7|0),o={};for(const k in x)o[k]=k=='pt'||k=='rt'?Math.min(x[k],n):Math.round(x[k]*f);if(isDef())plus(G.cs,o);else plus(G.ps[CR.pos=='QB'?'0:0':'0:1']=G.ps[CR.pos=='QB'?'0:0':'0:1']||{},o);half=f>.5}
+ let half=0;if(MODE=='cr'){const x=crFake(),n=Math.max(0,(R.sc[0]-s0[0])/7|0),o={};for(const k in x)o[k]=k=='pt'||k=='rt'||k=='ct'?Math.min(x[k],n):Math.round(x[k]*f);if(isDef())plus(G.cs,o);else plus(G.ps[crKey()]=G.ps[crKey()]||{},o);half=f>.5}
  G.sc=R.sc;G.clock=0;G.pat=0;G.two=0;S.ph='pre';S.run=null;show({});$('joy').hidden=true;if(half)return crResult(crBook(crStats(),G.sc,1),1);finish()}
 // ---- how you play the season, and drives your defense plays without you ----
 function setup_(){return`<section class="cd st_"><p>You play</p>${seg([[0,'Both sides'],[1,'Offense only']],save.dsim?1:0,'ds')}<p>Difficulty, also for win streaks</p>${dfs()}</section>`}
