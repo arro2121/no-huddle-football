@@ -9,7 +9,7 @@ function crIn(){if(!CR)return;const k=CR.ph=='sign'?'hs':CR.ph=='draft'?'col':CR
 function crOut(){crB='';if(crHT0<0&&LVK=='pro')return;useSet('pro');if(crHT0>=0)HT=crHT0;crHT0=-1;rebrand()}
 const saveCr=()=>{save.cr=CR;store()};
 
-const CPOS={QB:{s:0,n:'Quarterback',a:[['Accuracy','arm'],['Vision','line'],['Touch','hands'],['Speed','legs']],st:[62,57,58,57],d:'Throw every pass and lead every drive.'},
+const CPOS={QB:{s:0,n:'Quarterback',a:[['Accuracy','arm'],['Vision','line'],['Touch','hands'],['Speed','legs']],st:[62,57,58,57],d:'You only play the passes. Handoffs happen without you.'},
  RB:{s:1,n:'Running back',a:[['Speed','legs'],['Power','pow'],['Agility','juke'],['Vision','line']],st:[60,58,60,56],d:'You carry the ball. Your quarterback throws the passes.'},
  LB:{s:7,n:'Linebacker',a:[['Speed','spd'],['Tackling','tk'],['Pass rush','rush'],['Coverage','cover']],st:[56,62,60,56],d:'Hunt down runners and get to the quarterback.'},
  CB:{s:8,n:'Cornerback',a:[['Speed','spd'],['Coverage','cover'],['Ball skills','ball'],['Tackling','tk']],st:[62,60,60,52],d:'Shut down receivers and pick off passes.'}},
@@ -50,7 +50,7 @@ function crHome(tab){if(tab)crTab=tab;home=true;show({});$('bug').hidden=true;ti
  let h='';const po=CR.po>=0,opp_=po?CR.po_o:CR.sch[CR.wk];
  if(crTab=='home'){h+='<div class="crh">'+crHero(crSub())+'</div>';if(CR.at.some(v=>v<99&&trainC(v)<=CR.pts))h+=`<div id="upg">${crUpg()}</div>`;
   const ev=crEvent();if(ev)h+=card(ev.t,`<p>${ev.d}</p><div class="crc">${ev.o.map((o,i)=>`<button data-ce="${i}"><b>${o[0]}</b><small>${o[1]}</small></button>`).join('')}</div>`);else if(CR.ev&&CR.ev.r)h+=`<p class="did">${CR.ev.r}</p>`;
-  const O=LG[opp_];h+=card(po?CRD[CR.ph][CR.po]:`Game ${CR.wk+1} of ${stg().wk}`,`<div class="cg_" style="--c:${LG[CR.ht][1]};--d:${O[1]}"><div>${crBadge(CR.ht)}<b>${LG[CR.ht][2]}</b><small>${CR.w} and ${CR.l}</small></div><i>vs</i><div>${crBadge(opp_)}<b>${O[2]}</b><small>${CR.tm[opp_]>.72?'Very strong':CR.tm[opp_]>.45?'Solid':'Beatable'}</small></div></div>${CR.sus?'<p class="ls">Your grades slipped. You sit out the first half.</p>':!starter()?`<p class="ls">You are the backup and come in for the second half. Reach ${need_()} overall to start.</p>`:''}<button class="btn gold" id="pl">${CR.g?`Continue, ${CR.g.sc[0]} to ${CR.g.sc[1]}`:'Play'}</button>${CR.g?'':'<button class="btn b" id="sm">Skip this game</button>'}`);
+  const O=LG[opp_];h+=card(po?CRD[CR.ph][CR.po]:`Game ${CR.wk+1} of ${stg().wk}`,`<div class="cg_" style="--c:${LG[CR.ht][1]};--d:${O[1]}"><div>${crBadge(CR.ht)}<b>${LG[CR.ht][2]}</b><small>${CR.w} and ${CR.l}</small></div><i>vs</i><div>${crBadge(opp_)}<b>${O[2]}</b><small>${CR.tm[opp_]>.72?'Very strong':CR.tm[opp_]>.45?'Solid':'Beatable'}</small></div></div>${CR.sus?'<p class="ls">Your grades slipped. You sit out the first half.</p>':!starter()?`<p class="ls">You are the backup and come in for the second half. Reach ${need_()} overall to start.</p>`:''}<button class="btn gold" id="pl">${CR.g?`Continue, ${CR.g.sc[0]} to ${CR.g.sc[1]}`:'Play'}</button><button class="btn b" id="sm">${CR.g?'Sim the rest':'Sim this game'}</button>`);
   h+=card('Where you stand',meter_('fire',CR.ph=='hs'?'Hype':CR.ph=='col'?'Draft hype':'Fame',CR.hy,CR.ph=='hs'?'More hype brings bigger schools':CR.ph=='col'?'More hype, earlier pick':'Counts toward your legacy')+meter_('cap','Coach',CR.co,'A happy coach gives you extra upgrade points')+(CR.ph=='pro'?'':meter_('tab','School',CR.sc,'Below 40 you sit out a half')));
   if(CR.ph=='hs')h+=card('College offers',CR.offs.length?CR.offs.map(o=>crOffRow(o)).join(''):'<p>No offers yet. Scouts start watching after your second game.</p>')}
  if(crTab=='train'){h+=`<h2 class="ttl">Upgrade your player</h2><div id="upg">${crUpg()}</div>`+card('How easy is your path?',`<div class="pth">${PATHS.map((p,i)=>`<button data-pa="${i}" aria-pressed="${i==(CR.path??2)}"><b>${p.n}</b><small>${p.d}</small></button>`).join('')}</div><p>You can change this any time. It does not change the rating you have now.</p>`)+`<p class="ls">${CR.ph=='hs'?'Most college freshmen are around 68.':CR.ph=='col'?'Pro rookies are around 80.':'Stars are above 90.'}</p><button class="btn b" id="nc">Start over with a new player</button>`}
@@ -59,7 +59,7 @@ function crHome(tab){if(tab)crTab=tab;home=true;show({});$('bug').hidden=true;ti
  const tb=[['home','home','Career'],['train','up','Upgrade'],['stat','stat','Stats'],['story','news','Story']];
  sheet(crHead()+`<div class="body">${h}</div><nav class="tb">${tb.map(([k,i,n])=>`<button data-ct="${k}" aria-pressed="${k==crTab}">${ic(i,24)}<span>${n}</span>${k=='train'&&CR.pts>=Math.min(...CR.at.map(trainC))?'<i class="dt"></i>':''}</button>`).join('')}</nav>`);$('sheet').className='hub tabbed';if(tab)$('sheet').scrollTop=0;
  $('hm').onclick=()=>{audio();title()};on('[data-ct]',b=>crHome(b.dataset.ct));bindUp();if($('nc')){let s=0;$('nc').onclick=()=>{audio();if(!s){s=1;$('nc').textContent='Tap again. This career will be erased';return}save.cr=CR=null;crTab='home';store();crMake()}}on('[data-pa]',b=>{CR.path=+b.dataset.pa;saveCr();const y=$('sheet').scrollTop;crHome();$('sheet').scrollTop=y});on('[data-ce]',b=>{crChoose(+b.dataset.ce);crHome('home')});
- if($('pl'))$('pl').onclick=()=>{audio();crPlay()};if($('sm'))$('sm').onclick=()=>{audio();crSkip()}}
+ if($('pl'))$('pl').onclick=()=>{audio();crPlay()};if($('sm'))$('sm').onclick=()=>{audio();if(CR.g){crPlay();return simRest()}crSkip()}}
 // how easy the road is: the rating you start with, the points you earn and how good opponents are
 const PATHS=[{n:'Superstar',b:18,m:2,h:.45,hy:45,d:'Weak opponents and double upgrade points.'},{n:'Easy',b:9,m:1.5,h:.7,hy:25,d:'Easier opponents and extra upgrade points.'},{n:'Normal',b:0,m:1,h:1,hy:10,d:'Fair opponents and normal upgrade points.'},{n:'Hard',b:-8,m:.8,h:1.2,hy:0,d:'Tough opponents and fewer upgrade points.'}],path_=()=>PATHS[CR.path??2];
 function crUpg(){const p=CR.pts,any=CR.at.some(v=>v<99&&trainC(v)<=p);return`<section class="cd up2"><h3>${any?`${p} upgrade ${p==1?'point':'points'} to spend`:p?`${p} upgrade ${p==1?'point':'points'}`:'No upgrade points left'}</h3><p>${any?'Tap a skill to make it better.':CR.at.every(v=>v>=99)?'Every skill is maxed out.':'Play a game to earn more.'}</p><div class="ug">${cp_().a.map(([n],i)=>{const v=CR.at[i],c=trainC(v),ok=v<99&&p>=c;return`<button data-tr="${i}" ${ok?'':'disabled'}><b>${n}</b><span>${v}${ok?`<i>+1</i>`:''}</span><small>${v>=99?'Maxed out':'Costs '+c+(c==1?' point':' points')}</small></button>`}).join('')}</div>${visI()<0?'':`<p>${visOf()>90?(CR.pos=='QB'?'Your vision trail is on. Put your ring on the green circle for a perfect throw.':'Your vision trail is on. It shows the best path.'):`Get Vision above 90 to see a trail to the best ${CR.pos=='QB'?'pass':'path'}.`}</p>`}${any&&p>1?'<button class="btn b" id="au">Spend them all for me</button>':''}</section>`}
@@ -85,10 +85,14 @@ let visK=[1,.16];
 // the exact spot to lead a man to, worked out until the flight time and his route agree
 function spotOf(w){const q=S.qb;let p={x:w.x,y:w.y};for(let i=0;i<4;i++)p=lead(w,airT(hyp(p.x-q.x,p.y-q.y)));return p}
 // put your ring near the green circle and the two become one circle
-function visLock(a){if(!visP||visP.k!='p'||!visW||visG<=.3&&!S.lock){S.lock=0;return}const p=spotOf(visW);if(Math.abs(p.x)>HX-.3||p.y>109||hyp(a.x-p.x,a.y-p.y)>(S.lock?2.0:1.5)){S.lock=0;return}if(!S.lock){S.lock=now;try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}a.x=p.x;a.y=p.y;a.w=visW;a.err=1}
-function throwGold(){const w=visW,p=spotOf(w);S.lock=0;throwTo({x:p.x,y:p.y},0);S.ball.w=w;S.gold=1;pop('Perfect')}
+// It takes a steady hand: stay on it until it fills, then let go before it fades
+function visLock(a,dt){S.lc=Math.max(0,(S.lc||0)-dt);const off=()=>{S.lock=0;S.lk=Math.max(0,(S.lk||0)-dt*3)};if(!visP||visP.k!='p'||!visW||visG<=.7||S.lc>0)return off();
+ const p=spotOf(visW),v=clamp((G.cr.vis-91)/8,0,1),R=lerp(.50,.72,v);if(Math.abs(p.x)>HX-.3||p.y>109||hyp(a.x-p.x,a.y-p.y)>(S.lock?R*1.3:R))return off();
+ if(!S.lock){S.lk=(S.lk||0)+dt/lerp(.55,.42,v);if(S.lk<1)return;S.lk=1;S.lock=now;S.lw=lerp(.45,.60,v);try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
+ S.lw-=dt;if(S.lw<=0){S.lc=1.2;S.lk=0;S.lock=0;return}a.x=p.x;a.y=p.y;a.w=visW;a.err=1}
+function throwGold(){const w=visW,p=spotOf(w);S.lock=0;throwTo({x:p.x,y:p.y},0);S.ball.w=w;S.gold=1;pop('Perfect throw')}
 // keep the landing spot clear for him
-function goldRoom(){if(!S.gold||S.ph!='air')return;const b=S.ball;for(const d of S.db){const dx=d.x-b.tx,dy=d.y-b.ty,l=hyp(dx,dy)||.01;if(l<2.1){const k=(2.1-l)*.10/l;d.x+=dx*k;d.y+=dy*k}}}
+function goldRoom(){const b=S.ball;if(!S.gold||S.ph!='air'||b.jq!=2)return;for(const d of S.db){const dx=d.x-b.tx,dy=d.y-b.ty,l=hyp(dx,dy)||.01;if(l<2.1){const k=(2.1-l)*.10/l;d.x+=dx*k;d.y+=dy*k}}}
 // ---- the show: a streak behind the ball, a burst when he pulls it in ----
 const goldOn=()=>!!S.gold&&!home&&!RP.on&&(S.ph=='air'||(S.gt||0)>0||S.ph=='dead'&&S.res&&S.res.gold&&S.dt<.2);
 let gStk=null,gBst=null,gHist=[],gWas=0;
@@ -109,7 +113,7 @@ function visDraw(dt){const on=MODE=='cr'&&!home&&!RP.on&&G.cr&&!G.cr.def&&G.cr.v
  if(!K||!visP){visA=Math.max(0,visA-dt*6);if(!K)visW=null}else visA=Math.min(1,visA+dt*4.5);
  if(visP&&K){const k=1-Math.exp(-dt*13),a0=K=='r'?R:{x:S.qb.x,y:S.qb.y+.6};visP.p.forEach((o,i)=>{const n=visP.n[i];o.x+=(n.x-o.x)*k;o.y+=(n.y-o.y)*k});const E=visP.p[8],dx=a0.x-visP.p[0].x,dy=a0.y-visP.p[0].y;for(let i=0;i<8;i++){const w=1-i/8,o=visP.p[i];o.x+=dx*w;o.y+=dy*w;o.x=lerp(o.x,lerp(a0.x,E.x,i/8),w*.6);o.y=lerp(o.y,lerp(a0.y,E.y,i/8),w*.6)}}
  const V_=visA>.01&&visP;visM.visible=!!V_;visR_.visible=!!V_&&visP.k=='p';if(!V_)return;const P=visP.p,A=visM.geometry.attributes.position,rn=visP.k=='r',wd=rn?.62:.40;let len=0;for(let i=0;i<VN;i++){const a=P[Math.max(0,i-1)],b=P[Math.min(VN-1,i+1)],l=hyp(b.x-a.x,b.y-a.y)||1,nx=(b.y-a.y)/l*wd,ny=-(b.x-a.x)/l*wd;A.setXYZ(i*2,P[i].x-nx,.06,-(P[i].y-ny));A.setXYZ(i*2+1,P[i].x+nx,.06,-(P[i].y+ny));if(i)len+=hyp(P[i].x-P[i-1].x,P[i].y-P[i-1].y)}A.needsUpdate=true;
- if(!rn&&visW){const s=spotOf(visW),o=P[VN-1],dx=s.x-o.x,dy=s.y-o.y;visR_.position.x=s.x;for(let i=VN-8;i<VN;i++){const w=(i-VN+9)/8;P[i].x+=dx*w;P[i].y+=dy*w}}const c=rn?lc('#22e0ff'):S.lock?lc('#ffe14a'):visG>.3?lc('#3dff8a'):lc('#ffd21a');for(const m of[visM,visR_]){const u=m.material.uniforms;u.t.value=calm?0:now;u.a.value=visA;u.l.value=len;u.c.value.copy(c).multiplyScalar(S.lock?2.2+Math.sin(now*14)*.7:1.5)}visR_.position.set(P[VN-1].x,.065,-P[VN-1].y)}
+ if(!rn&&visW){const s=spotOf(visW),o=P[VN-1],dx=s.x-o.x,dy=s.y-o.y;visR_.position.x=s.x;for(let i=VN-8;i<VN;i++){const w=(i-VN+9)/8;P[i].x+=dx*w;P[i].y+=dy*w}}const c=rn?lc('#22e0ff'):S.lock?lc('#ffe14a'):visG>.7?lc('#3dff8a'):lc('#ffd21a');for(const m of[visM,visR_]){const u=m.material.uniforms;u.t.value=calm?0:now;u.a.value=visA;u.l.value=len;u.c.value.copy(c).multiplyScalar(S.lock?2.2+Math.sin(now*14)*.7:1.5+(S.lk||0)*1.2)}visR_.position.set(P[VN-1].x,.065,-P[VN-1].y)}
 const trainC=v=>v>=95?4:v>=90?3:v>=82?2:1;
 const crOffRow=o=>`<div class="rw">${crBadgeOf('col',o.i)}<b>${SETS.col[o.i][2]}<small>${o.p}</small></b><em class="gd">${'★'.repeat(o.r)}</em></div>`;
 function crBadgeOf(k,i){const k0=LVK;useSet(k);const s=crBadge(i);useSet(k0);return s}
@@ -135,14 +139,48 @@ function crPlay(){const po=CR.po>=0,o=po?CR.po_o:CR.sch[CR.wk],S_=stg(),[u,x]=cr
 // your quarterback throws when you are the running back; your own defender is the one you start with
 function crTick(){const c=G.cr;if(!c)return;crU=S.u;if(c.pos=='RB'&&!G.poss&&S.ph=='pass'&&!S.scr){S.aim=null;$('thr').hidden=true;tip('Your quarterback is throwing');const L=G.los;if(S.t>1.25){let b=null,bv=-9;for(const w of S.wr){if(w.role=='rb'&&S.t<2.4)continue;const d=hyp(w.x-S.qb.x,w.y-S.qb.y),p=lead(w,airT(d));let m=9;for(const q of S.db)m=Math.min(m,hyp(q.x+q.vx*.5-p.x,q.y+q.vy*.5-p.y));const v=Math.min(m,5)+(p.y-L)*.05-(Math.abs(p.x)>HX-.6?9:0);if(v>bv){bv=v;b=p}}if(b&&(bv>2.9||S.t>2.7)){S.type=b.y-L>16?'touch':'bullet';throwTo({x:b.x,y:b.y},.55);tip('')}}}}
 function crEv(e){const c=G.cs;if(!c||!G.cr||!G.cr.def||!G.poss&&e.e!='steal')return;const a=k=>c[k]=(c[k]||0)+1;if(e.e=='end'){if((e.type=='tackle'||e.type=='sack')&&e.p&&(e.p==S.u||e.p==crU)){a('tk');if(e.type=='sack')a('sk');crNote(e.type=='sack'?'Sack, that is '+c.sk:'Tackle number '+c.tk)}if(e.type=='inc'&&S.u&&S.u.leap>0&&S.ball&&hyp(S.u.x-S.ball.tx,S.u.y-S.ball.ty)<1.8)a('pd');if(e.type=='int'&&e.p==crU)a('in')}if(e.e=='steal'&&S.run&&S.run==crU&&e.how!='fum'){a('in');crNote('Interception')}}
+// ---- you only ever play your own position: anything that does not come your way is played out off screen ----
+const crOn=()=>MODE=='cr'&&!!G.cr,crAuto=()=>crOn()&&!G.poss&&!!S.run&&(G.cr.pos=='QB'?S.run!=S.qb:S.run!=S.wr[1]);
+// who you are on defense, and where the ball is going
+function crLine(){const c=G.cr,lb=c.pos=='LB';S.me=S.db[lb?3:0];S.u=S.me;S.cbT=undefined;S.ct=rnd(1.7,2.7);if(S.play.run!==undefined||S.play.qbd)return;if(!lb)S.cbT=0;else{let b=2,m=99;for(const i of[1,2]){const d=Math.abs(S.wr[i].x-S.me.x);if(d<m){m=d;b=i}}if(!S.me.rush){S.cbT=b;if(S.call=='man'||S.call=='press'){S.me.m=b;S.me.z=undefined;S.db[4].m=undefined;S.db[4].z=[0,G.los+6,7]}}}}
+const CRD_={CB:[{n:'Press him',g:'pass',c:['press']},{n:'Play off him',g:'pass',c:['man']}],LB:[{n:'Attack the run',g:'run',c:['stuff']},{n:'Cover',g:'pass',c:['man','c3']},{n:'Blitz',g:'',c:['blitz']}]};
+// the play that finds you
+function crPlayFor(){if(G.cr.pos=='CB'){const go_=G.first-G.los,k=go_>12?'Deep':pick_(['Short','Medium','Medium','Deep']);return pick_(PLAYS.filter(p=>p.k==k&&p.n!='Screen'))}if(Math.random()<.35&&G.first-G.los<9)return pick_(PLAYS.filter(p=>p.k=='Run'&&!p.qbd));let p,n=0;do p=aiCall();while(typeof p=='string'&&n++<9);return typeof p=='string'?PLAYS[0]:p}
+const crSay=t=>{(G.skp=G.skp||[]).push(t)};
+function crTxt(n=2){const L=G.skp||[];G.skp=null;return L.slice(-n).join('. ')}
+// one play without you. Returns 1 when the ball has changed hands or points went up
+function crOne(){const p=G.poss,def=G.cr.def,R=Math.random,us_=!p,sc=G.sc,need=sc[1-p]-sc[p],late=G.clock<70&&!G.ot,go_=G.first-G.los,edge=(CR.tm[CR.ht]-CR.tm[G.op])*(us_?.25:-.25),tick_=s=>{if(!G.ot)G.clock=Math.max(0,G.clock-s)},ad=(k,o)=>plus(G.ps[p+':'+k]=G.ps[p+':'+k]||{},o),who_=us_?'Your team':'They';
+ if(G.pat){G.pat=0;const g=R()<.95;if(g)sc[p]++;kickoff(1-p);crSay('Extra point '+(g?'good':'missed'));return 1}
+ if(G.ko){G.ko=0;G.los=20+(R()*13|0);G.down=1;G.first=G.los+10;return 0}
+ if(G.down==4){const D=fgDist();if(D<=52&&!(late&&need>3)){const g=R()<clamp(1.16-D*.0105,.4,.98);tick_(5);if(g){sc[p]+=3;kickoff(1-p);crSay(`${who_} ${us_?'makes':'make'} a ${D} yard field goal`)}else{give(1-p,Math.max(20,107-G.los));crSay(`${who_} ${us_?'misses':'miss'} a ${D} yard field goal`)}return 1}
+  if(!(go_<=2&&G.los>45)&&!(late&&need>0)){const y=G.los+36+(R()*14|0);tick_(6);give(1-p,y>=100?20:100-y);crSay(`${who_} ${us_?'punts':'punt'}`);return 1}}
+ const run=us_?G.cr.pos=='QB':G.cr.pos=='CB'?R()<.6:R()<.35;let g,t,inc=0;tick_(rnd(2,4));
+ if(run){g=Math.round((R()+R()+R()-1.5)*5.6+3.7+edge*4+(R()<.06?8+R()*20:0));g=Math.min(g,100-G.los);g=Math.max(g,1-G.los);ad(1,{ra:1,ry:g});t=g>0?'Run for '+g:g?'Run loses '+-g:'Run for no gain'}
+ else if(R()<.07){g=-Math.min(G.los-1,4+(R()*4|0));t='Sack, loss of '+-g}
+ else if(R()<.63+edge){const s=pick_([2,2,3,3,4]);g=Math.min(100-G.los,Math.round(3+R()*R()*24));ad(0,{pa:1,pc:1,py:g});ad(s,{rc:1,cy:g});t='Pass for '+g;if(G.los+g>=100){ad(0,{pt:1});ad(s,{ct:1})}}
+ else{ad(0,{pa:1});g=0;inc=1;t='Pass incomplete';if(R()<.07){ad(0,{pi:1});give(1-p,clamp(100-G.los-12,5,95));crSay(us_?'Your team is picked off':'Your team picks it off');return 1}}
+ if(us_)G.st.yd+=g;const y=G.los+g;
+ if(y>=100){if(run)ad(1,{rt:1});sc[p]+=6;if(us_)G.st.td++;crSay(`${who_} ${us_?'scores':'score'}. ${t}`);if(G.ot)return 1;give(p,98);G.pat=1;return 0}
+ crSay(t);G.los=y;if(!inc)tick_(3);if(y>=G.first){G.down=1;G.first=Math.min(100,y+10);G.fd=1}else if(++G.down>4){give(1-p,100-y);crSay('Stopped on 4th down');return 1}return 0}
+// play on until the ball comes to you. Returns 1 if there is nothing for you to do right now
+function crWait(){const c=G.cr,mine=()=>c.def?G.poss==1:G.poss==0,over=()=>G.sc[0]!=G.sc[1]&&(G.ot||G.clock<=0);let n=0,first=G.fresh;
+ for(let k=0;k<60;k++){if(over()){if(G.skp)crDone();else finish();return 1}if(G.clock<=0&&!G.ot&&!G.pat){G.ot=1;crSay('Overtime')}
+  if(!mine())return 0;
+  if(G.pat||G.ko){crOne();continue}
+  const D=fgDist(),late=G.clock<70&&!G.ot,need=G.sc[1-G.poss]-G.sc[G.poss],go_=G.first-G.los,kick=G.down==4&&(D<=52&&!(late&&need>3)||!(go_<=2&&G.los>45)&&!(late&&need>0));
+  const you=!kick&&Math.random()<(c.pos=='QB'?(late&&need>0?.95:go_<3?.55:.70):c.pos=='RB'?(late&&need>0?.3:go_<4?.72:.55):c.pos=='LB'?.55:.45)+n*.18;
+  if(you){lineup();return 0}n++;crOne()}
+ return 0}
+// the game ended on a play that was not yours
+function crDone(){const w=G.sc[0]>G.sc[1],t=crTxt(3);S.ph='pre';hud();show({});tip('');call('');$('bug').hidden=false;sheet(`<h2>${w?'You win':'Final'}</h2><p>${t}.</p><p class="dvs">${G.sc[0]} to ${G.sc[1]}</p><button class="btn gold" id="dv">Final whistle</button>`);$('dv').onclick=()=>{audio();$('sheet').hidden=true;finish()}}
 const crClk=k=>{if(MODE=='cr'&&!G.ot)G.clock*=k};
 const crNote=t=>pop(t);
 // when you play defense, your own offense plays its drives without you
 function ourDrive(){const T=LG[HT],d=(CR.tm[CR.ht]-CR.tm[G.op])*.22,over=()=>G.clock<=0&&G.sc[0]!=G.sc[1]||G.ot&&G.sc[0]!=G.sc[1],L=[];if(G.pat){G.pat=0;G.sc[0]++;G.ko=0;L.push(['Extra point','Good'])}
- const back=(los)=>{G.ko=0;give(1,los)};let t,r=Math.random(),y0=G.ko?25:Math.round(clamp(G.los,1,99)),y=y0;if(over()||L.length){t='Extra point good';back(28)}else{G.ko=0;const near=(y0-25)*.006,sec=Math.round(rnd(14,34));if(!G.ot)G.clock=Math.max(0,G.clock-sec);
+ const back=(los)=>{G.ko=0;give(1,los)};let t,r=Math.random(),y0=G.ko?25:Math.round(clamp(G.los,1,99)),y=y0;if(over()||L.length){t='Extra point good';back(28)}else{G.ko=0;const near=(y0-25)*.006,sec=Math.round(rnd(8,20));if(!G.ot)G.clock=Math.max(0,G.clock-sec);
   if(r<.19+d+near){G.sc[0]+=7;y=100;t='Touchdown, '+T[0];back(28)}else if(r<.36+d+near*1.4){G.sc[0]+=3;y=clamp(y0+30,68,90);t='Field goal, '+T[0];back(28)}else if(r<.90){y=clamp(y0+Math.round(rnd(4,24)),y0,62);t='Your offense punts';back(clamp(100-y-40,8,40))}else{y=clamp(y0+Math.round(rnd(2,30)),5,80);t='Your offense turns it over';back(clamp(100-y,8,85))}
   if(G.clock<=0&&!G.ot&&G.sc[0]==G.sc[1]){G.ot=1;L.push(['Overtime','Next score wins'])}}
- const O=over();S.ph='pre';hud();show({});tip('');call('');$('bug').hidden=false;sheet(`<h2>${t}</h2><p>Your offense had the ball.</p><div class="dvf" style="--c:${T[1]}" role="img" aria-label="Drive chart"><i style="left:${Math.min(y0,y)}%;width:${Math.max(1,Math.abs(y-y0))}%"></i><b style="left:${clamp(y,2,98)}%"></b></div>${L.length?`<ul class="dvl">${L.map(([a,b])=>`<li><span>${a}</span>${b}</li>`).join('')}</ul>`:''}<p class="dvs">${O?(G.sc[0]>G.sc[1]?'You win':'Final')+' '+G.sc[0]+' to '+G.sc[1]:`They start on ${G.los<50?'their own '+Math.round(G.los):'your '+Math.round(100-G.los)}.`}</p><button class="btn gold" id="dv">${O?'Final whistle':'Defense, let’s go'}</button>`);
+ const O=over();S.ph='pre';hud();show({});tip('');call('');$('bug').hidden=false;sheet(`<h2>${t}</h2><p>${G.skp?crTxt(3)+'. ':''}Your offense had the ball.</p><div class="dvf" style="--c:${T[1]}" role="img" aria-label="Drive chart"><i style="left:${Math.min(y0,y)}%;width:${Math.max(1,Math.abs(y-y0))}%"></i><b style="left:${clamp(y,2,98)}%"></b></div>${L.length?`<ul class="dvl">${L.map(([a,b])=>`<li><span>${a}</span>${b}</li>`).join('')}</ul>`:''}<p class="dvs">${O?(G.sc[0]>G.sc[1]?'You win':'Final')+' '+G.sc[0]+' to '+G.sc[1]:`They start on ${G.los<50?'their own '+Math.round(G.los):'your '+Math.round(100-G.los)}.`}</p><button class="btn gold" id="dv">${O?'Final whistle':'Take the field'}</button>`);
  $('dv').onclick=()=>{audio();$('sheet').hidden=true;if(O)finish();else{G.fresh=1;presnap()}}}
 
 // ---- after the whistle ----
