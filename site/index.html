@@ -286,7 +286,7 @@ cv.onpointermove=e=>{if(!ptr||e.pointerId!=ptr.id)return;const dx=e.clientX-ptr.
 const lift=e=>{if(!ptr||e.pointerId!=ptr.id)return;const p=ptr;ptr=null;$('joy').hidden=true;S.joy=null;if(G.poss)return;S.steer=0;
  if(S.ph=='kick'){if(S.k.stage=='aim'){if(S.k.pow>.05&&e.type=='pointerup'){show({});kickGo()}else S.k.on=S.k.hold>0?1:0}return}
  if(S.ph=='pass'&&S.scr){if(!p.pull)tapWR(e.clientX,e.clientY);return}
- if(S.ph=='pass'){if(S.aim&&p.dy>14&&e.type=='pointerup')throwTo(S.aim,S.aim.err*.9);else{S.aim=null;if(!p.pull)slide(e.clientX<innerWidth/2?-1:1)}}};
+ if(S.ph=='pass'){if(S.aim&&p.dy>14&&e.type=='pointerup')S.lock?throwGold():throwTo(S.aim,S.aim.err*.9);else{S.aim=null;if(!p.pull)slide(e.clientX<innerWidth/2?-1:1)}}};
 cv.onpointerup=lift;cv.onpointercancel=lift;
 const held={};function keys(){if(!G.poss)return;const x=(held.ArrowLeft?1:0)-(held.ArrowRight?1:0),y=(held.ArrowDown?1:0)-(held.ArrowUp?1:0),l=hyp(x,y);if(l)S.joy={x:x/l,y:y/l};else if(!ptr)S.joy=null}
 addEventListener('keydown',e=>{if(home||!S)return;held[e.key]=1;keys();if(G.poss){if(e.key==' ')action();if(e.key=='s')swap();if(e.key=='t')takeover();return}const k={ArrowLeft:-1,ArrowRight:1,ArrowUp:0}[e.key];if(S.ph=='run'&&k!==undefined)move(k);if(S.ph=='run'&&e.key=='ArrowDown')qbSlide();if(S.ph=='pass'&&e.key=='r')scramble();if(S.ph=='pass'){if(k)slide(k);const t={1:'bullet',2:'touch',3:'lob'}[e.key];if(t){S.type=t;types()}}});
@@ -297,7 +297,7 @@ function handle(){logEv();for(const e of ev){const D=G.poss==1;if(MODE=='cr')crE
  if(e.e=='snap'){tone(180,120,.08,.2);noise(.25,.35,500);roar(.1);if(!D&&S.ph=='pass')types()}
  if(e.e=='throw'){noise(.16,.25,1800);roar(.14);show(D?{dfb:1}:{});if(!save.seen.thrown&&!D){save.seen.thrown=1;store()}}
  if(e.e=='pump')noise(.1,.18,1500);
- if(e.e=='catch'){if(!S.rb&&!S.ko&&!D){const N={dive:'Diving catch',one:'One hand',toe:'Toe tap',high:'High point'}[e.how];if(N){pop(N);roar(.34,.08);gain(e.how=='dive'?.18:.10)}}if(!S.rb){noise(.06,.5,2600);tone(240,120,.07,.25);if(!D&&e.keep>.5)call('','')}roar(S.ko?.32:.22,.15);if(S.ko)call('');if(ptr&&!D)ptr.pull=0,ptr.x=ptr.lx,ptr.y=ptr.ly;show(D?{dfb:1}:{foc:1})}
+ if(e.e=='catch'){if(!S.rb&&!S.ko&&!D){if(S.gold)pop(e.how=='high'?'Perfect. Up top':'Perfect. One hand'),gain(.2);const N=S.gold?{}:{dive:'Diving catch',one:'One hand',toe:'Toe tap',high:'High point'}[e.how];if(N){pop(N);roar(.34,.08);gain(e.how=='dive'?.18:.10)}}if(!S.rb){noise(.06,.5,2600);tone(240,120,.07,.25);if(!D&&e.keep>.5)call('','')}roar(S.ko?.32:.22,.15);if(S.ko)call('');if(ptr&&!D)ptr.pull=0,ptr.x=ptr.lx,ptr.y=ptr.ly;show(D?{dfb:1}:{foc:1})}
  if(e.e=='snap'&&S.gr)pop(S.gr>0?'Good read':'Fooled');
  if(e.e=='leap')pop(e.q==2?'Perfect':e.q?'Good':'Mistimed');
  if(e.e=='shed'){pop('Beat him');noise(.12,.6,600)}
@@ -352,13 +352,14 @@ function tick(dt){
  if(S.tipT>0&&(S.tipT-=dt)<=0)tip('');
  if(S.ph=='kick'||S.scr&&!D&&S.ph=='pass');
  else if(S.ph=='pass'&&!D){
-  if(ptr&&ptr.pull&&S.t>.35){ptr.held+=dt;const h=Math.min(innerHeight*.32,270),q=S.qb,a=aimAt(q.x-ptr.dx/Math.min(innerWidth*.42,230)*26,q.y+5+Math.max(0,ptr.dy)/h*52);a.err=spread(hyp(a.x-q.x,a.y-q.y),ptr.held);S.aim=a;if(S.focus>0&&!MP){k=.34;S.focus-=dt/(2.1+up('focus')*.9)}}
+  if(ptr&&ptr.pull&&S.t>.35){ptr.held+=dt;const h=Math.min(innerHeight*.32,270),q=S.qb,a=aimAt(q.x-ptr.dx/Math.min(innerWidth*.42,230)*26,q.y+5+Math.max(0,ptr.dy)/h*52);a.err=spread(hyp(a.x-q.x,a.y-q.y),ptr.held);if(MODE=='cr')visLock(a);S.aim=a;if(S.focus>0&&!MP){k=.34;S.focus-=dt/(2.1+up('focus')*.9)}}
   if(!save.seen.thrown&&!MP){if(S.t>1.25&&!S.aim){k=0;tip('Pull back anywhere to aim')}else if(S.aim){k=Math.min(k,.1);tip(!S.aim.w?'Put the ring just ahead of a receiver':S.aim.err>1.4?'Hold still, the ring tightens as you settle':'Red dots mean a defender can reach it. Let go to throw')}}else tip('')
  }else if(S.ph=='air'&&!D&&!S.ko&&(save.seen.ctap||0)<3){tip('Tap when the two rings meet for a better catch');if(S.ball.t<dt*1.5){save.seen.ctap=(save.seen.ctap||0)+1;store()}}
  else if(S.ph=='run'&&!D){if(!save.seen.run&&hold<4&&!MP){hold+=dt;k=.12;tip('Swipe sideways to juke, swipe up to truck')}else tip('')}
  else if(D&&S.ph!='dead'&&S.ph!='kick'){const n=S.seenT=S.seenT||{},teach=(id,t)=>{const c=save.seen[id]||0;if(c<2||n[id]==S.res){if(!n[id]){n[id]=1;save.seen[id]=c+1;store()}if(c<=2)tip(t)}else tip('')};
   if(S.tell)teach('eyes','He is staring at his target. Get there first');else if(S.ko&&S.ph=='air')tip('');else if(S.ph=='air')teach('jump','Reach the ring, then tap Pick when the two rings meet');else if(S.ph=='loose')tip('');else if(S.ph=='ret')teach('ret','Drag to steer. Tap to juke, or to truck straight ahead');else if(S.ph=='run'&&S.u&&hyp(S.u.x-S.run.x,S.u.y-S.run.y)<4)teach('hit','Close in fast, then tap Hit');else if(S.u&&(S.u.role=='dl'||S.u.rush)&&S.u.hit&&S.t<S.u.beat)teach('gap','Push toward the arrow and tap Shed');else tip('')}
  else{tip('');if(S.ph=='dead'&&S.dt<.2&&!MP&&!D)k=.7}
+ SLO=1;if(S.gold&&!MP&&!calm){let g=1;if(S.ph=='air'){const r=S.ball.T-S.ball.t;g=lerp(.17,1,clamp((r-.16)/.55,0,1))}else if(S.gt>0){S.gt-=dt;g=lerp(1,.17,clamp(S.gt/.5,0,1))}if(g<1){k=Math.min(k,g);SLO=g;S.gz=Math.min(1,(S.gz||0)+dt*.42)}}
  if(frz>0){frz-=dt;if(!MP&&!D)k=.06}
  actBtn();
  let t=dt*k;while(t>1e-4&&S.ph!='pre'){const h=Math.min(t,1/90);step(h);t-=h;if(G.mk&&S.run&&S.ph=='run'&&!G.poss)for(const k of G.mk)if(!k[2]&&hyp(k[0]-S.run.x,k[1]-S.run.y)<1.9){k[2]=now;tone(784,1175,.18,.10,'triangle');lvBar()}}

@@ -41,7 +41,7 @@ function man(team,role,x,y,spd,o){return{team,role,x,y,vx:0,vy:0,spd,h:team?Math
 function lineup(play,cov){
  const L=G.los,hard=G.hd!==undefined?G.hd:live2()?(G.lv-1)/9:clamp((G.lv-1)/9*.75+DH[dif()],0,1),mine=G.poss==0,X=live2()?0:EDGE[dif()];S.X=X;
  const oe=mine?0:.06+.94*hard,de=mine?hard:.3; // how good each side is
- Object.assign(S,{ph:'pre',flag:null,pen:null,t:0,ball:null,run:null,res:null,focus:1,moves:2+(hard>.4),fat:0,ft:0,mcd:0,aim:null,safe:0,steer:0,burst:0,rb:0,pump:1,joy:null,k:null,qbT:0,why:'',oe,de,tell:null,tk:0,gap:rnd()<.5?-1:1,gapT:.9,big:0,loose:null,hot:0,wob:0,scr:0,ko:0,thr:0,wrap:null,stiff:null,brk:0,vt:0,vs:0,as:0,rn:undefined,sv:null,cst:'',qy:G.los-8.2});
+ Object.assign(S,{ph:'pre',gold:0,gt:0,gz:0,lock:0,flag:null,pen:null,t:0,ball:null,run:null,res:null,focus:1,moves:2+(hard>.4),fat:0,ft:0,mcd:0,aim:null,safe:0,steer:0,burst:0,rb:0,pump:1,joy:null,k:null,qbT:0,why:'',oe,de,tell:null,tk:0,gap:rnd()<.5?-1:1,gapT:.9,big:0,loose:null,hot:0,wob:0,scr:0,ko:0,thr:0,wrap:null,stiff:null,brk:0,vt:0,vs:0,as:0,rn:undefined,sv:null,cst:'',qy:G.los-8.2});
  S.play=play||S.play;if(cov)S.call=cov;const P=S.play,run=P.run!==undefined,c=S.call;
  const ws=mine?8+up('legs')*.28:lerp(8.1,8.8,hard)+X*KN.ws;
  S.qb=man(0,'qb',0,L-5,5.2,{tx:0});
@@ -136,11 +136,12 @@ function chaos(dt){
   if(r<1.15&&S.grace<0){if(S.safe>0&&beat(o,S.dir)){o.stun=S.dir?.8:1.2;if(!S.dir){o.fall=1.2;S.wob=.2;emit('hit',{x:o.x,y:o.y})}}else return end('ret',Math.max(.5,R.y),{p:o})}}
 }
 // how the receiver will go up for this one, settled just before it arrives
-function howCatch(b){const w=b.w;if(!w||S.ko)return;const left=b.T-b.t,d=hyp(b.tx-w.x,b.ty-w.y),miss=d-w.spd*1.06*left,n=S.db.reduce((m,c)=>Math.min(m,c.fall?9:hyp(c.x+c.vx*left*.6-b.tx,c.y+c.vy*left*.6-b.ty)),9),v=hyp(w.vx,w.vy),bx=b.tx-b.x0,by=b.ty-b.y0,away=v>4?(w.vx*bx+w.vy*by)/v/(hyp(bx,by)||1):0;
+function howCatch(b){const w=b.w;if(!w||S.ko)return;if(S.gold){b.how=S.cst=['one','one','high'][rnd(3)|0];b.t1=b.t;b.dz=2.72-(b.type=='lob'?2.2:1.5);return}const left=b.T-b.t,d=hyp(b.tx-w.x,b.ty-w.y),miss=d-w.spd*1.06*left,n=S.db.reduce((m,c)=>Math.min(m,c.fall?9:hyp(c.x+c.vx*left*.6-b.tx,c.y+c.vy*left*.6-b.ty)),9),v=hyp(w.vx,w.vy),bx=b.tx-b.x0,by=b.ty-b.y0,away=v>4?(w.vx*bx+w.vy*by)/v/(hyp(bx,by)||1):0;
  b.how=miss>.85?'dive':Math.abs(b.tx)>HX-1.5&&Math.abs(b.tx)<HX+.3?'toe':n<1.7&&b.type!='bullet'?'high':away>.80&&b.type!='bullet'?'over':miss>.45||v>6&&Math.random()<.16?'one':b.type=='bullet'&&Math.random()<.35?'low':n<1.5?'high':'catch';S.cst=b.how;b.t1=b.t;b.dz=({high:2.72,toe:2.5,one:2.3,over:2.0,low:.95,dive:.55}[b.how]||1.6)-(b.type=='lob'?2.2:1.5)}
 function catchTap(){const b=S.ball;if(S.ph!='air'||S.fair||G.poss&&!live2()||!b||b.jq)return;const r=Math.abs(b.T-b.t-.10);b.jq=r<.085?2:r<.2?1:-1;emit('ctap',{q:b.jq})}
 function land(){
  const b=S.ball,q=S.qb,near=a=>a.map(p=>[p.stun>0?99:hyp(p.x-b.tx,p.y-b.ty),p]).sort((p,q)=>p[0]-q[0])[0],[o,w]=near(S.wr.filter(w=>w.role!='rb')),[d,c]=near(S.db),h=G.poss==0?up('hands'):0,u=S.u;
+ /* thrown exactly on the green circle: nobody else has a chance at it */if(S.gold&&b.w){const W=b.w;W.x=lerp(W.x,b.tx,.7);W.y=lerp(W.y,b.ty,.7);for(const c of S.db)if(hyp(c.x-W.x,c.y-W.y)<1.9)c.stun=Math.max(c.stun||0,.75);S.cst=b.how||'one';S.gt=.95;if(b.ty>=100){S.run=W;W.catch=1;return end('td',100,{how:'catch',gold:1})}return start(W,.97)}
  if(Math.abs(b.tx)>HX||b.ty>110)return end('inc',0,{why:'Out of bounds'});
  if(u&&u.jq){const r=hyp(u.x-b.tx,u.y-b.ty);if(r<2.1+xp_('ball')*.16+(S.tk>0?.6:0)){u.catch=.6;if(u.jq==2&&r<Math.min(1.4+xp_('ball')*.14,o+.2+Math.max(0,xp_('ball'))*.1)+(S.tk>0?.8:0))return b.ty>=100?end('int',b.ty,{p:u}):runBack(u,'int');if(Math.random()<(u.jq==2?1:.85))return end('inc',0,{why:u.jq==2?'Perfect swat':'Swatted away',mine:1})}}
  const J=!G.poss&&b.jq>0?b.jq:0;
@@ -269,7 +270,7 @@ function step_(dt){
   if(R)go(R,R.x,R.y+(S.res.type=='td'?6:S.res.td?-6:0),(S.res.type=='td'||S.res.td)&&S.dt<.75?5:0,dt,10);for(const o of[...S.dl,...S.ol])o.push=0;
   if(b&&S.res.type=='inc'){b.z=Math.max(.12,b.z-dt*7);b.y+=dt*1.5}}
  apart(R,q)}
-function apart(R,q){ // keep bodies from passing through each other
+function apart(R,q){if(S.gold)goldRoom(); // keep bodies from passing through each other
  const A=S.all;for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],c=A[j],dx=c.x-a.x,dy=c.y-a.y,d=hyp(dx,dy),m=.72;if(d<m&&d>1e-4&&!a.fall&&!c.fall){const k=(m-d)/d*.5,fa=a==R||a==q?.15:1,fc=c==R||c==q?.15:1;a.x-=dx*k*fa;a.y-=dy*k*fa;c.x+=dx*k*fc;c.y+=dy*k*fc}}
 }
 // every blocker takes his own man, starting with whoever threatens the runner most

@@ -85,8 +85,13 @@ const skinMat=(map,sk=true)=>{const m=new THREE.MeshStandardMaterial({map,skinni
   reflectedLight.indirectDiffuse*=mix(1.,.82,cloth);
   reflectedLight.indirectDiffuse+=vec3(1.9,1.15,.25)*rim*au;`)};return m};
 // small things a player wears: a towel on the belt, a tinted visor on some helmets
-let VG,TG,VM,TM;function dressUp(q,i){if(!VG){VG=new THREE.SphereGeometry(.119,18,7,-PI/2-1.12,2.24,PI/2-.30,.50);VG.scale(1,1.1,1.19);VM=new THREE.MeshStandardMaterial({color:lin('#0b0f18'),roughness:.05,metalness:.35,transparent:true,opacity:.80,envMapIntensity:2.4});TG=new THREE.PlaneGeometry(.058,.19,1,3);TG.translate(0,-.095,0);TM=new THREE.MeshStandardMaterial({color:lin('#b9bdc2'),roughness:.95,side:THREE.DoubleSide})}
- if(i==7||i==8||i==4){const v=new THREE.Mesh(VG,VM);v.position.set(0,.126,.012);q.hd.add(v);q.vis=v}if(i==0||i>5){const t=new THREE.Mesh(TG,TM);t.position.set(i%2?.075:-.075,-.005,-.142);t.castShadow=true;q.hip.add(t);q.tow=t}}
+let VG,TG,VM,TM;
+// a dark visor built into every helmet, so nobody stares back at you
+function visored(g){const v=new THREE.SphereGeometry(.119,16,8,-PI/2-1.16,2.32,PI/2-.34,.62);v.scale(1,1.1,1.19);const c=skeleton().inv[3].clone().invert(),o=new THREE.Vector3().setFromMatrixPosition(c),A=g.attributes,n=A.position.count,m=v.attributes.position.count,P=v.attributes.position,N=v.attributes.normal,big=(a,s,f)=>{const r=new a.array.constructor((n+m)*s);r.set(a.array);for(let i=0;i<m;i++)f(r,(n+i)*s,i);return new THREE.BufferAttribute(r,s,a.normalized)};
+ const I=g.index.array,x=v.index.array,J=new Uint16Array(I.length+x.length);J.set(I);for(let i=0;i<x.length;i++)J[I.length+i]=x[i]+n;
+ g.setAttribute('rough',big(A.rough,1,(r,k)=>{r[k]=10}));g.setAttribute('uv',big(A.uv,2,(r,k)=>{r[k]=.03*65535;r[k+1]=.05*65535}));g.setAttribute('color',big(A.color,3,(r,k)=>{r[k]=r[k+1]=r[k+2]=1}));g.setAttribute('skinIndex',big(A.skinIndex,4,(r,k)=>{r[k]=3}));g.setAttribute('skinWeight',big(A.skinWeight,4,(r,k)=>{r[k]=255}));g.setAttribute('normal',big(A.normal,3,(r,k,i)=>{const w=new THREE.Vector3().fromBufferAttribute(N,i);r[k]=w.x*127;r[k+1]=w.y*127;r[k+2]=w.z*127}));g.setAttribute('position',big(A.position,3,(r,k,i)=>{r[k]=P.getX(i)+o.x;r[k+1]=P.getY(i)+o.y+.126;r[k+2]=P.getZ(i)+o.z+.012}));g.setIndex(new THREE.BufferAttribute(J,1))}
+function dressUp(q,i){if(!VG){VG=new THREE.SphereGeometry(.119,18,7,-PI/2-1.12,2.24,PI/2-.30,.50);VG.scale(1,1.1,1.19);VM=new THREE.MeshStandardMaterial({color:lin('#0b0f18'),roughness:.05,metalness:.35,transparent:true,opacity:.80,envMapIntensity:2.4});TG=new THREE.PlaneGeometry(.058,.19,1,3);TG.translate(0,-.095,0);TM=new THREE.MeshStandardMaterial({color:lin('#b9bdc2'),roughness:.95,side:THREE.DoubleSide})}
+ if(i==0||i>5){const t=new THREE.Mesh(TG,TM);t.position.set(i%2?.075:-.075,-.005,-.142);t.castShadow=true;q.hip.add(t);q.tow=t}}
 let GEO,LOGEO,kitTex=[[],[]];
 // Every star wears his own name. The four defensive stars change jerseys with possession, since both units share bodies.
 const DNUM={2:97,5:54,6:21,7:33},SLOT={0:0,7:1,6:2,8:3,9:4},DSLOT={2:6,5:7,6:8,7:9},kitDef=[{},{}],kitKey=[{},{}],nmOff=[[],[]],nmDef=[{},{}];let kpos=-1;
@@ -143,7 +148,7 @@ function build(){
  weatherFx(phone);
  flash=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(24),3)),new THREE.PointsMaterial({map:glow,size:4,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));flash.frustumCulled=false;scene.add(flash);
  // players
- const shadowOnly=new THREE.MeshBasicMaterial({skinning:true,colorWrite:false,depthWrite:false});GEO=mesh(PLAYER.hi);MDGEO=mesh(PLAYER.md);LOGEO=mesh(PLAYER.lo);for(const g of[GEO,MDGEO,LOGEO]){const p=g.attributes.position,r=g.attributes.rough;for(let i=0;i<p.count;i++){const q=r.getX(i);if((q<2?q*255:q)>135&&(q<2?q*255:q)<145&&p.getY(i)<.3)p.setXYZ(i,0,.97,0)}}fists(GEO);fists(MDGEO);
+ const shadowOnly=new THREE.MeshBasicMaterial({skinning:true,colorWrite:false,depthWrite:false});GEO=mesh(PLAYER.hi);MDGEO=mesh(PLAYER.md);LOGEO=mesh(PLAYER.lo);for(const g of[GEO,MDGEO,LOGEO])visored(g);for(const g of[GEO,MDGEO,LOGEO]){const p=g.attributes.position,r=g.attributes.rough;for(let i=0;i<p.count;i++){const q=r.getX(i);if((q<2?q*255:q)>135&&(q<2?q*255:q)<145&&p.getY(i)<.3)p.setXYZ(i,0,.97,0)}}fists(GEO);fists(MDGEO);
  for(const t of[0,1])for(let i=0;i<10;i++){const q=skeleton(),k=t?awayK('#1d5b46'):homeK(),tx=kit(k,NUM[i],(t?NAME2:NAMES)[i],SKIN[(i*(t?5:7)+(t?2:3))%6]);tx.anisotropy=8;kitTex[t][i]=tx;const m=new THREE.SkinnedMesh(GEO,skinMat(tx));m.receiveShadow=true;m.frustumCulled=false;const sk=new THREE.Skeleton(q.list,q.inv);{const c=new THREE.SkinnedMesh(LOGEO,shadowOnly);c.castShadow=true;c.frustumCulled=false;c.bind(sk,new THREE.Matrix4());scene.add(c)}m.bind(sk,new THREE.Matrix4());scene.add(m,q.root);q.m=m;q.t=t;q.no=NUM[i];q.sk=SKIN[(i*(t?5:7)+(t?2:3))%6];q.nm=(t?NAME2:NAMES)[i];pool[t].push(q)}
  for(const t of pool)t.forEach((q,i)=>{const B=i>0&&i<6?[.040,.022,.012]:i==7||i==9?[.012,.014,.010]:i==0?[.004,.002,0]:[-.004,.004,.005];q.m.material.bk.value.set(...B);dressUp(q,i)});
  sidelines();
@@ -512,7 +517,7 @@ function pose(p,i,dt){
   else if(H=='toe'){clipUp('high',2+k*14);eul(1,0,0,-Math.sign(b.tx)*.0);quick=1;q.toe=now}
   else{clipUp('catch',k*14);quick=1}}
  else if(cr<.5){const k=1-cr/.5;clipUp(lob?'high':'catch',lob?2+k*14:k*14);quick=1;if(lob)jump=Math.sin(clamp(1-(cr-.02)/.34,0,1)*PI*.5)*.42}
- else if(p.catch>0&&!(S.rb&&R)&&S.cst!='dive'){const k=1-clamp(p.catch/(S.run==p?.42:.4),0,1);clipUp('catch',14+k*11);quick=1;if(S.run==p&&S.cst=='high')jump=Math.max(0,.62*(1-k*2.6))}
+ else if(p.catch>0&&!(S.rb&&R)&&S.cst!='dive'){const k=1-clamp(p.catch/(S.run==p?.42:.4),0,1);clipUp('catch',14+k*11);quick=1;if(S.run==p&&(S.cst=='high'||S.gold))jump=Math.max(0,.62*(1-k*2.6))}
  else if(td&&q.act&&q.act.cel);
  else if(td){const c=now*7;eul(4,2.75+Math.sin(c)*.15,0,-.35);eul(5,.3);eul(7,2.75-Math.sin(c)*.15,0,.35);eul(8,.3);eul(3,-.2);jump=S.dt>.5?Math.max(0,Math.sin(S.dt*6.5))*.32:0}
  // the ball stays high and tight through every move
@@ -585,9 +590,10 @@ function camera(dt){
   if(td&&D>0&&dd&&!calm){const e=clamp((S.dt-.25)/1.7,0,1),a=e*e*(3-2*e)*2.55*(r.x>0?-1:1);x=r.x+Math.sin(a)*5.6;y=Math.min(116.5,r.y-Math.cos(a)*5.6);h=lerp(1.75,1.35,e);k=5.5}}
  else if(S.ph=='dead'){const r=S.res.p,X=r?r.x:b?b.tx:0,Y=r?r.y:b?b.ty:L;x=X*.9;h=2.8;y=Y-6.4*D;tx=X;th=.9;ty=Y+1*D;k=2.6;if(S.res.type=='fg'){x=0;h=7;y=L-12;ty=108;th=5;tx=0}}
  if(RP.on){const b=ballM.position,a=RP.a+RP.i*.0065*RP.dir;x=b.x+Math.sin(a)*5.6;y=-b.z+Math.cos(a)*5.6;h=1.35+b.y*.25;tx=b.x;th=Math.max(.9,b.y*.8);ty=-b.z;k=7}
+ else if(goldOn()&&D>0){const R=S.ph=='run'||S.ph=='dead'?S.run||b.w:b.w,e=S.ph=='air'?clamp((b.t/b.T-.45)/.55,0,1):1,a=(R.x>0?1:-1)*lerp(.55,1.15,S.gz||0),hx=S.ph=='air'?lerp(R.x,b.tx,.45):R.x,hy=S.ph=='air'?lerp(R.y,b.ty,.45):R.y;x=lerp(x,hx-Math.sin(a)*4.3,e);y=lerp(y,hy-Math.cos(a)*4.3,e);h=lerp(h,1.35,e);tx=lerp(tx,hx,e);ty=lerp(ty,hy,e);th=lerp(th,S.ph=='air'?1.9:1.35,e);k=8}
  else if(wide&&!home){h*=.8;y-=2*D}
  // a change of shot blends from the old aim to the new one instead of jumping
- {const N=[x,h,-y,tx,th,-ty],key=S.ph+(S.k?S.k.stage:'')+(S.scr?1:0)+(RP.on?1:0)+(S.run?S.all.indexOf(S.run):''),O=cp.off=cp.off||[0,0,0,0,0,0];if(cp.cut)O.fill(0);else{if(key!=cp.key&&cp.last)for(let i=0;i<6;i++)O[i]+=cp.last[i]-N[i];const f=Math.exp(-5.5*dt);for(let i=0;i<6;i++)O[i]*=f}cp.key=key;cp.last=N;x+=O[0];h+=O[1];y-=O[2];tx+=O[3];th+=O[4];ty-=O[5]}
+ {const N=[x,h,-y,tx,th,-ty],key=(goldOn()?'g':'')+S.ph+(S.k?S.k.stage:'')+(S.scr?1:0)+(RP.on?1:0)+(S.run?S.all.indexOf(S.run):''),O=cp.off=cp.off||[0,0,0,0,0,0];if(cp.cut)O.fill(0);else{if(key!=cp.key&&cp.last)for(let i=0;i<6;i++)O[i]+=cp.last[i]-N[i];const f=Math.exp(-5.5*dt);for(let i=0;i<6;i++)O[i]*=f}cp.key=key;cp.last=N;x+=O[0];h+=O[1];y-=O[2];tx+=O[3];th+=O[4];ty-=O[5]}
  cp.k=cp.cut?k:lerp(cp.k||k,k,1-Math.exp(-4*dt));for(const[a,v]of[['x',x],['y',h],['z',-y],['tx',tx],['ty',th],['tz',-ty]]){if(cp.cut){cp[a]=v;cv_[a]=0;continue}const w=cp.k*(a.length>1?3.4:2.9),d=cp[a]-v,e=Math.exp(-w*dt),t=(cv_[a]+w*d)*dt;cv_[a]=(cv_[a]-w*t)*e;cp[a]=v+(d+t)*e}cp.cut=0;cp.s*=Math.exp(-5*dt);
  {const R=S.run,on=!calm&&!home&&!RP.on&&G.poss==0&&S.ph=='run'&&R,f=(cam.f0||cam.fov)+(on?clamp((hyp(R.vx,R.vy)-4.5)/4,0,1)*(cp.op||0)*7+(S.burst>0?4:0):0);if(Math.abs(cam.fov-f)>.05){cam.fov=lerp(cam.fov,f,1-Math.exp(-5*dt));cam.updateProjectionMatrix()}}
  const j=calm?0:cp.s,hh=RP.on&&!calm?.035:0;cam.position.set(cp.x+Math.sin(now*47)*j,cp.y+Math.sin(now*61+2)*j,cp.z);cam.lookAt(cp.tx+hh*(Math.sin(now*1.7)+.5*Math.sin(now*3.1)),cp.ty+hh*(Math.sin(now*2.3+1)+.4*Math.sin(now*4.3)),cp.tz);
@@ -596,7 +602,8 @@ function camera(dt){
 }
 let shN=false;const INTRO=2.6;let intro=0;
 function render(dt){const H0=home;if(intro>0)home=true;render_(dt);home=H0}
-function render_(dt){
+let SLO=1;// how slowly the picture moves while a perfect ball comes down
+function render_(dt){const rdt=dt;if(SLO<1&&!STY)dt*=SLO;
  if(STY)return storyRender(dt);visDraw(dt);
  sides_();
  crowdU.t.value=now;crowdU.c.value=lerp(crowdU.c.value,S.ph=='dead'&&S.res&&(S.res.type=='td'||S.res.type=='int'||S.res.type=='ret'||S.res.type=='sack'||S.res.big)?1:S.ko&&S.ph!='pre'&&S.ph!='dead'?.9:S.ph=='ret'||S.ph=='loose'?.85:S.ph=='run'?.4:S.tk>0?.6:.08,1-Math.exp(-3*dt));for(const l of scene.leds)l.offset.x=now*.02;
@@ -626,7 +633,7 @@ function render_(dt){
  S.wr.forEach((w,i)=>{const m=lock[i],vis=!home&&(D>0&&(S.ph=='pass'&&w.role!='rb'&&!(S.scr&&S.qb.y>G.los)||S.ph=='run'&&w==S.run||S.ph=='air'&&w==b.w)||D<0&&S.ph=='run'&&w==S.run);m.visible=vis;const on=a&&a.w==w||S.ph!='pass';m.position.set(w.x,.03,-w.y);m.scale.setScalar(on?1.25:1);m.material.color.copy(D<0?lc('#ff4a5c'):on?Y:Wt)});
  userR.visible=!home&&G.poss==1&&!!S.u&&S.ph!='dead';if(S.u){userR.position.set(S.u.x,.03,-S.u.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}
  const tg=a||(S.ph=='air'&&(D>0||b.t>.18)?{x:b.tx,y:b.ty,w:1,err:.9}:null);ring.visible=dotR.visible=!!tg;dots.visible=!!a;
- if(tg){ring.position.set(tg.x,.04,-tg.y);dotR.position.set(tg.x,.04,-tg.y);ring.scale.setScalar(Math.max(.35,tg.err));ring.material.color.copy(tg.w?Y:Wt);dotR.material.color.copy(tg.w?Y:Wt)}
+ if(tg){ring.position.set(tg.x,.04,-tg.y);dotR.position.set(tg.x,.04,-tg.y);ring.scale.setScalar(Math.max(.35,tg.err));ring.material.color.copy(tg.w?Y:Wt);if(S.lock)ring.material.color.multiplyScalar(2);dotR.material.color.copy(tg.w?Y:Wt)}
  if(a){const q=S.qb,T=airT(hyp(a.x-q.x,a.y-q.y)),A=arc(q,a,T),red=lc('#ff3b4e');for(let i=0;i<36;i++){const k=(i+1)/37,t=k*T,x=lerp(q.x+.35,a.x,k),y=lerp(q.y+.5,a.y,k),z=A.z0+A.vz*t-5.35*t*t;tmp.position.set(x,z,-y);tmp.rotation.set(0,0,0);tmp.scale.setScalar(.6+k*1.1);tmp.updateMatrix();dots.setMatrixAt(i,tmp.matrix);let hot=0;if(k>.2&&k<.92&&z<2.6)for(const d of S.db)if(hyp(d.x+d.vx*t*.5-x,d.y+d.vy*t*.5-y)<1.5)hot=1;dots.setColorAt(i,hot?red:a.w?Y:Wt)}dots.instanceMatrix.needsUpdate=true;dots.instanceColor.needsUpdate=true}
  // kicking: the arc you are asking for, before the wind has its say
  const kk=S.ph=='kick'&&S.k.stage=='aim'&&D>0&&S.k.on?S.k:null;aimR.visible=!!kk&&kk.type!='punt';if(kk){dots.visible=true;const p=kk.type=='punt',v=kickV(kk),a=kk.ang+sway(kk),x0=0,y0=G.los-(p?11:7),fly=2*v.z/GR,T=p?fly:Math.min(fly,(110-y0)/(v.h*Math.cos(a)));for(let i=0;i<36;i++){const t=(i+1)/36*T,X=x0+Math.sin(a)*v.h*t,Yy=y0+Math.cos(a)*v.h*t,z=.3+v.z*t-GR/2*t*t;tmp.position.set(X,Math.max(.1,z),-Yy);tmp.rotation.set(0,0,0);tmp.scale.setScalar(.7+i*.075);tmp.updateMatrix();dots.setMatrixAt(i,tmp.matrix);dots.setColorAt(i,p||fly*v.h*Math.cos(a)>110-y0+3?Y:lc('#ff3b4e'))}dots.instanceMatrix.needsUpdate=true;dots.instanceColor.needsUpdate=true;const z=.15+v.z*T-GR/2*T*T;aimR.position.set(Math.sin(a)*v.h*T,Math.max(.8,z),-110.2);aimR.material.color.copy(z>3.6?Y:lc('#ff3b4e'));if(p){ring.visible=dotR.visible=true;ring.position.set(Math.sin(a)*v.h*T,.04,-(y0+Math.cos(a)*v.h*T));dotR.position.copy(ring.position);ring.scale.setScalar(2.2);ring.material.color.copy(Y);dotR.material.color.copy(Y)}}
@@ -637,8 +644,9 @@ function render_(dt){
  const air=S.ph=='air'&&(!S.ko||D>0&&!S.fair)&&(D<0||!b.jq);jumpR.visible=air;if(air){const rem=b.T-b.t-(D>0?.10:.2);jumpR.position.set(b.tx,.045,-b.ty);jumpR.scale.setScalar(Math.max(.35,.9+rem*4.6));jumpR.material.color.copy(Math.abs(rem)<(D>0?.085:.1)?lc('#5dff9b'):Wt)}
  const eng=D<0&&u&&S.ph=='pass'&&u.hit&&S.t<u.beat&&(u.role=='dl'||u.rush);gapA.visible=!!eng;if(eng){gapA.position.set(u.x+S.gap*1.5,.06,-u.y);gapA.rotation.set(0,S.gap>0?0:PI,0);gapA.scale.setScalar(1+Math.sin(now*12)*.1)}
  looseR.visible=!!S.loose&&S.ph=='loose';if(S.loose){looseR.position.set(S.loose.x,.04,-S.loose.y);looseR.scale.setScalar(1.2+Math.sin(now*14)*.25)}
+ if(goldOn()&&(S.ph!='air'||S.ball.t/S.ball.T>.45))for(const m of[ring,dotR,jumpR,...lock])m.visible=false;
  if(S.ph!='pre'&&!home&&dt>.001)record();
- camera(dt);if(PH){sun2.shadow.autoUpdate=false;if(shN=!shN)sun2.shadow.needsUpdate=true}grass.material.uniforms.ctr.value.set(lerp(cp.x,cp.tx,.8),lerp(cp.z,cp.tz,.8));
+ goldFx(dt);camera(rdt);if(PH){sun2.shadow.autoUpdate=false;if(shN=!shN)sun2.shadow.needsUpdate=true}grass.material.uniforms.ctr.value.set(lerp(cp.x,cp.tx,.8),lerp(cp.z,cp.tz,.8));
  if(!calm&&Math.random()<(S.ph=='dead'?.35:.06)){const p=flash.geometry.attributes.position,s=Math.random()<.5?-1:1,k=rnd(4,16);p.setXYZ(rnd(8)|0,s*(31+k),3+k*.55,rnd(-112,12));p.needsUpdate=true}
  shoot();
 }
