@@ -597,7 +597,7 @@ function camera(dt){
 let shN=false;const INTRO=2.6;let intro=0;
 function render(dt){const H0=home;if(intro>0)home=true;render_(dt);home=H0}
 function render_(dt){
- if(STY)return storyRender(dt);
+ if(STY)return storyRender(dt);visDraw(dt);
  sides_();
  crowdU.t.value=now;crowdU.c.value=lerp(crowdU.c.value,S.ph=='dead'&&S.res&&(S.res.type=='td'||S.res.type=='int'||S.res.type=='ret'||S.res.type=='sack'||S.res.big)?1:S.ko&&S.ph!='pre'&&S.ph!='dead'?.9:S.ph=='ret'||S.ph=='loose'?.85:S.ph=='run'?.4:S.tk>0?.6:.08,1-Math.exp(-3*dt));for(const l of scene.leds)l.offset.x=now*.02;
  dirtU.value=home?.05:G.ot?1:clamp(1-G.clock/300,0,1);moveSparks(dt);for(const q of pool[0])q.m.material.au.value=S.tk>0?.75+.25*Math.sin(now*9):0;
