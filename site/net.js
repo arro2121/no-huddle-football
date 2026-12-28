@@ -28,20 +28,41 @@ function drawLobby(){
 // ---- on the website two phones meet with a five character code ----
 // Behaves like the room above: each side publishes its state, the other reads the latest one.
 const CODE_='BCDFGHJKMNPQRTVWXZ23456789',code_=t=>String(t||'').toUpperCase().split('').filter(c=>CODE_.includes(c)).join('').slice(0,5);
+// Two lines run side by side. The server line always works. The direct line goes straight from phone to phone and drops
+// late updates instead of queueing them, so it is used for play whenever the two networks allow it.
+// Every message is the sender's whole state with a number on it, so the newest one wins whichever line it came by.
 function wsRoom(code,how,cb){
  const id=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>(b%36).toString(36)).join(''),me={},L=new Set();let ws=null,them=null,open=0,dead=0,tm=0,last='',at=0,t0=0;
- const say=()=>{for(const f of L)f[0]()},end=w=>{if(dead)return;dead=1;document.removeEventListener('visibilitychange',vis);clearInterval(hb);clearTimeout(tm);for(const f of L)f[1]&&f[1](w);cb(w)};
- const push=force=>{tm=0;if(dead||!ws||ws.readyState!=1||!force&&ws.bufferedAmount>3000)return;const s=JSON.stringify(me),n=performance.now();if(!force&&s==last&&n-at<900)return;ws.send(s);last=s;at=n};
+ let pc=null,dc=null,gen=0,tries=0,seq=0,rn=-1,ri='',rt=0,rat=0,rtt=0,wsS='',wsAt=0,key='',cut=0,cq=[];
+ const now_=()=>performance.now(),direct=()=>!!dc&&dc.readyState=='open',say=()=>{for(const f of L)f[0]()},bye=()=>{if(pc){const p=pc;pc=dc=null;try{p.close()}catch(e){}}};
+ const end=w=>{if(dead)return;dead=1;document.removeEventListener('visibilitychange',vis);clearInterval(hb);clearTimeout(tm);bye();for(const f of L)f[1]&&f[1](w);cb(w)};
+ const up_=()=>ws&&ws.readyState==1;
+ const push=force=>{tm=0;if(dead||!up_()&&!direct())return;const s=JSON.stringify(me),n=now_(),same=s==last;if(!force&&same&&n-at<900&&s==wsS)return;
+  const k=(me.gm&&me.gm.g?me.gm.g.v:'')+JSON.stringify([me.su,me.rx]),m=`{"n":${++seq},"i":"${id.slice(0,6)}","t":${Math.round(n)},"e":[${Math.round(rt)},${rat?Math.round(n-rat):-1}],"d":${s}}`,d=direct();
+  if(d&&(!same||force||n-at>=900)&&dc.bufferedAmount<9000)try{dc.send(m)}catch(e){}
+  if(up_()&&(force||!d||k!=key||s!=wsS&&n-wsAt>240)&&(force||ws.bufferedAmount<3000)){ws.send(m);wsS=s;wsAt=n;key=k}last=s;at=n};
+ const got=t=>{let m;try{m=JSON.parse(t)}catch(x){return}if(!m||typeof m!='object')return;if(m.$)return signal(m.$);if(typeof m.n!='number'||!m.d||typeof m.d!='object')return;if(m.i!==ri){ri=m.i;rn=-1}if(m.n<=rn)return;rn=m.n;const n=now_();rt=num(m.t);rat=n;
+  if(Array.isArray(m.e)&&m.e[1]>=0){const r=n-num(m.e[0])-num(m.e[1]);if(r>=0&&r<3000)rtt=rtt?rtt+(r-rtt)*(r<rtt?.2:.06):r}them={peer:'them',sameTab:false,kind:'viewer',presence:m.d,updatedAt:n};say()};
+ const sig=o=>{if(up_())ws.send(JSON.stringify({$:o}))};
+ // setting up the direct line; the person who made the game calls, the other answers
+ const line=g=>{bye();if(typeof RTCPeerConnection!='function')return null;gen=g;cq=[];const p=pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]}),c=dc=p.createDataChannel('play',{negotiated:true,id:1,ordered:false,maxRetransmits:0});
+  c.onmessage=e=>{if(p==pc&&typeof e.data=='string')got(e.data)};c.onopen=()=>{if(p==pc){tries=0;push(1)}};c.onclose=()=>{if(p!=pc)return;pc=dc=null;if(cut){them=null;say()}else again()};
+  p.onicecandidate=e=>{if(p==pc&&e.candidate)sig({g,c:e.candidate.toJSON()})};p.onconnectionstatechange=()=>{if(p==pc&&p.connectionState=='failed'){bye();if(cut){them=null;say()}else again()}};return p};
+ const call_=async()=>{if(how!='new'||dead||direct()||++tries>4)return;try{const p=line(Date.now());if(!p)return;await p.setLocalDescription(await p.createOffer());if(p==pc)sig({g:gen,o:p.localDescription.sdp})}catch(e){bye()}};
+ const again=()=>setTimeout(()=>{if(!dead&&!cut&&them)call_()},1500*(tries+1));
+ const signal=async s=>{try{if(typeof s.o=='string'){const p=line(num(s.g));if(!p)return;await p.setRemoteDescription({type:'offer',sdp:s.o});await p.setLocalDescription(await p.createAnswer());if(p==pc){sig({g:gen,a:p.localDescription.sdp});for(const c of cq.splice(0))await p.addIceCandidate(c)}}
+   else if(s.g!==gen||!pc)return;else if(typeof s.a=='string'){const p=pc;await p.setRemoteDescription({type:'answer',sdp:s.a});for(const c of cq.splice(0))await p.addIceCandidate(c)}
+   else if(s.c){if(pc.remoteDescription)await pc.addIceCandidate(s.c);else cq.push(s.c)}}catch(e){}};
  const link=h=>{const w=ws=new WebSocket(`${location.protocol=='https:'?'wss':'ws'}://${location.host}/room/${code}?t=${id}&h=${h}`);
   w.onopen=()=>{if(w!=ws)return;t0=0;push(1);if(!open){open=1;setTimeout(()=>{if(!dead&&w==ws&&w.readyState==1)cb('open')},0)}};
-  w.onmessage=e=>{if(w!=ws)return;if(e.data=='hi')return push(1);if(e.data=='by'){them=null;return say()}let d;try{d=JSON.parse(e.data)}catch(x){return}if(!d||typeof d!='object')return;them={peer:'them',sameTab:false,kind:'viewer',presence:d,updatedAt:performance.now()};say()};
-  w.onclose=e=>{if(w!=ws||dead)return;if(e.code==4003||e.code==4004)return end(e.code==4003?'full':'nobody');const n=performance.now();if(!t0)t0=n;if(n-t0>(open?22000:6000))return end('lost');setTimeout(()=>{if(!dead)link(open?'back':h)},open?700:1500)}};
- const hb=setInterval(()=>push(),1000);
+  w.onmessage=e=>{if(w!=ws)return;if(e.data=='hi'){cut=0;push(1);tries=0;call_();return}if(e.data=='by'){cut=1;if(!direct()){them=null;say()}return}got(e.data)};
+  w.onclose=e=>{if(w!=ws||dead)return;if(e.code==4003||e.code==4004)return end(e.code==4003?'full':'nobody');const n=now_();if(!t0)t0=n;if(n-t0>(open?22000:6000)&&!direct())return end('lost');setTimeout(()=>{if(!dead)link(open?'back':h)},open?700:1500)}};
+ const hb=setInterval(()=>{push();if(cut&&them&&now_()-rat>2500){bye();them=null;say()}},250);
  // phones cut the line while another app is open, so dial again on the way back
  let hid=0;const vis=()=>{if(document.hidden)hid=Date.now();else if(hid&&!dead&&open&&Date.now()-hid>2500){hid=0;t0=0;const o=ws;link('back');try{o.close()}catch(e){}}};document.addEventListener('visibilitychange',vis);link(how);
- const R={code,presence:async x=>{for(const k in x)x[k]===null?delete me[k]:me[k]=x[k];if(!tm)tm=setTimeout(push,Math.max(0,28-(performance.now()-at)))},
-  peers:()=>[{peer:'me',sameTab:true,kind:'viewer',presence:me,updatedAt:performance.now()},...(them?[them]:[])],
-  onPeers:(f,g)=>{const q=[f,g];L.add(q);return()=>L.delete(q)},join:async()=>R,leave:async()=>{if(dead)return;dead=1;document.removeEventListener('visibilitychange',vis);clearInterval(hb);clearTimeout(tm);if(ROOM==R)ROOM=null;try{ws.close(4000)}catch(e){}}};
+ const R={code,net:()=>({ms:rtt/2,direct:direct()}),presence:async x=>{for(const k in x)x[k]===null?delete me[k]:me[k]=x[k];const w=(direct()?14:28)-(now_()-at);if(w<=0){clearTimeout(tm);push()}else if(!tm)tm=setTimeout(push,w)},
+  peers:()=>[{peer:'me',sameTab:true,kind:'viewer',presence:me,updatedAt:now_()},...(them?[them]:[])],
+  onPeers:(f,g)=>{const q=[f,g];L.add(q);return()=>L.delete(q)},join:async()=>R,leave:async()=>{if(dead)return;dead=1;document.removeEventListener('visibilitychange',vis);clearInterval(hb);clearTimeout(tm);if(ROOM==R)ROOM=null;bye();try{ws.close(4000)}catch(e){}}};
  return R}
 function webLobby(code='',msg=''){
  if(ROOM){ROOM.leave();ROOM=null}lob={on:1,ask:null};
@@ -62,23 +83,26 @@ function invited(){if(!window.WEBSITE)return;const c=code_(new URLSearchParams(l
 
 // ---- two friends in one room: pick a mode, pick teams or draft, then play as many games as you like ----
 let SU=null,HT0=-1;
-const DP=[0,1,2,5,6,7,8],SNAKE=[0,1,1,0,0,1,1,0,0,1,1,0,0,1],VSM={teams:['Pick teams','You each choose one of the 32 teams','tab'],draft:['Draft players','Take turns picking stars, one per position','team'],quick:['Quick game','Two random teams, straight to kickoff','fire']};
+const DP=[0,1,2,5,6,7,8],SNAKE=[0,1,1,0,0,1,1,0,0,1,1,0,0,1],VSM={teams:['Pick teams','You each choose one of the 32 teams','tab'],draft:['Draft players','28 players, 7 rounds, build your team','team'],quick:['Quick game','Two random teams, straight to kickoff','fire']};
 const seed_=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return()=>{h=h+0x6D2B79F5>>>0;let t=Math.imul(h^h>>>15,1|h);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
 const shuf=(a,r)=>{for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a},nm_=r=>F1[r()*F1.length|0]+' '+F2[r()*F2.length|0];
 // every team adds up to the same total, so the choice is about style: each has one star and one weak spot
 function teamRos(i){const r=seed_('team'+i),o=shuf([5,4.5,4,3.5,3,2.5,2],r),R=[];DP.forEach((s,k)=>R[s]={s,n:nm_(r),o:o[k],id:'t'+i+s});return fill_(R,r)}
 const fill_=(R,r)=>{for(const s of[3,4,9])R[s]={s,n:nm_(r),o:3.5};return R};
-function draftPool(k){const r=seed_('draft'+k),L=[],u=shuf(F2.slice(),r);DP.forEach(s=>{for(const o of shuf([r()<.5?5:4.5,r()<.5?4:3.5,2+(r()*3|0)/2],r))L.push({s,o,n:F1[r()*F1.length|0]+' '+u[L.length],id:'d'+k+L.length})});return L}
-function vsUps(R){const o=s=>R[s].o-3.5;return{arm:o(0)*.5,focus:0,legs:(o(1)+o(2)*2)*.3,hands:o(2)*.7,juke:R[1].o>=4.5?1:0,line:o(5)*.8,rush:o(6)*.8+o(7)*.2,cover:(o(8)*.75+o(7)*.25)*.9}}
+function draftPool(k){const r=seed_('draft'+k),L=[],u=shuf(F2.slice(),r);DP.forEach(s=>{const K=shuf([0,1,2,r()*3|0],r);shuf([r()<.5?5:4.5,4,3+(r()*2|0)/2,2+(r()*2|0)/2],r).forEach((o,j)=>L.push({s,o,k:K[j],n:F1[r()*F1.length|0]+' '+u[L.length],id:'d'+k+L.length}))});return L}
+// what each player is known for; every skill really changes how his team plays
+const SKILL={0:[['Deadeye','Passes land closer to the target',{arm:.5}],['Field general','More time before the rush arrives',{line:.6}],['Playmaker','His receivers hold on to more passes',{hands:.6}]],1:[['Bruiser','Runs through more tackles',{juke:1}],['Speedster','Ball carriers are faster',{legs:.6}],['Extra blocker','More time before the rush arrives',{line:.5}]],2:[['Burner','Receivers are faster',{legs:.7}],['Sure hands','Fewer dropped passes',{hands:.8}],['All around','A bit faster with better hands',{legs:.35,hands:.4}]],5:[['Brick wall','More time before the rush arrives',{line:.7}],['Road grader','Runs through more tackles',{juke:1}],['Steady','More time, and calmer throws',{line:.4,arm:.2}]],6:[['Sack artist','Your rush gets there sooner',{rush:.7}],['Disruptor','Faster rush and tighter coverage',{rush:.4,cover:.25}],['Wrecker','Your rush gets there sooner',{rush:.6}]],7:[['Ball hawk','Tighter coverage',{cover:.5}],['Blitzer','Your rush gets there sooner',{rush:.5}],['Two way','Faster rush and tighter coverage',{rush:.25,cover:.3}]],8:[['Lockdown','Much tighter coverage',{cover:.8}],['Press corner','Tighter coverage, faster rush',{cover:.45,rush:.25}],['Shadow','Tighter coverage',{cover:.65}]]};
+function vsUps(R){const u=vsBase(R);for(const p of R)if(p&&p.k!==undefined)for(const[a,v]of Object.entries(SKILL[p.s][p.k][2]))u[a]+=v;return u}
+function vsBase(R){const o=s=>R[s].o-3.5;return{arm:o(0)*.5,focus:0,legs:(o(1)+o(2)*2)*.3,hands:o(2)*.7,juke:R[1].o>=4.5?1:0,line:o(5)*.8,rush:o(6)*.8+o(7)*.2,cover:(o(8)*.75+o(7)*.25)*.9}}
 const arr_=(a,m)=>Array.isArray(a)?a.filter(v=>Number.isInteger(v)&&v>=0&&v<m).slice(0,7):[];
 async function startMP(p,id,first){
  lob.on=0;if(lob.un)lob.un();lob.un=null;clearInterval(lob.tm);const n=nick(p.presence.nm)||'Coach';home=true;
  sheet(`<h2>Joining ${n}</h2><p>One moment.</p>`);$('sheet').className='hub';let R;
  try{R=await ROOM.join('g-'+id)}catch(e){sheet('<h2>Could not connect</h2><p>The live game would not open. Both of you go back and try again.</p><button class="btn" id="bk">Back</button>');$('bk').onclick=()=>lobby();return}
- SU={R,opp:p.peer,n,id,first,g:0,md:'',cur:'',tm:HT,ok:0,pk:[],fs:null,at:performance.now(),seen:performance.now(),play:0,res:0,key:''};hello({st:1});
+ SU={R,opp:p.peer,n,id,first,g:0,md:'',cur:'',tm:HT,ok:0,pk:[],fs:null,at:performance.now(),seen:performance.now(),play:0,res:0,key:'',ser:[0,0],flt:'best',sel:-1,qd:-1};hello({st:1});
  SU.un=R.onPeers(()=>suDraw(),()=>{if(MP&&MP.R==R)gone('The connection closed');else suEnd('The connection closed.')});SU.iv=setInterval(suTick,400);suPub();suDraw()}
-function suPub(){if(SU)SU.R.presence({gm:null,in:null,nm:nick(save.nick)||'Coach',su:{e:2,g:SU.g,md:SU.first?SU.md:'',m:SU.cur,tm:SU.tm,ok:SU.ok,pk:SU.pk,fs:SU.fs}}).catch(()=>{})}
-function suPeer(){const p=SU.R.peers().find(p=>p.peer==SU.opp);if(!p||!p.presence)return null;const q=p.presence,s=q.su;if(nick(q.nm))SU.n=nick(q.nm);return!s||typeof s!='object'?{}:{g:num(s.g,-1),md:VSM[s.md]?s.md:'',m:s.m,tm:LG[s.tm]?s.tm:0,ok:s.ok==1,pk:arr_(s.pk,21),fs:s.fs}}
+function suPub(){if(SU)SU.R.presence({gm:null,in:null,bx:null,nm:nick(save.nick)||'Coach',su:{e:2,g:SU.g,md:SU.first?SU.md:'',m:SU.cur,tm:SU.tm,ok:SU.ok,pk:SU.pk,fs:SU.fs}}).catch(()=>{})}
+function suPeer(){const p=SU.R.peers().find(p=>p.peer==SU.opp);if(!p||!p.presence)return null;const q=p.presence,s=q.su;if(nick(q.nm))SU.n=nick(q.nm);return!s||typeof s!='object'?{}:{g:num(s.g,-1),md:VSM[s.md]?s.md:'',m:s.m,tm:LG[s.tm]?s.tm:0,ok:s.ok==1,pk:arr_(s.pk,28),fs:s.fs}}
 function suStop(){if(!SU)return;clearInterval(SU.iv);if(SU.un)SU.un();const R=SU.R;SU=null;try{R.leave()}catch(e){}hello({st:2})}
 function suEnd(msg){if(!SU||SU.play)return;const n=SU.n;suStop();vsBack();home=true;if(window.WEBSITE)return webLobby('',msg);sheet(`<h2>Room closed</h2><p>${msg}</p><button class="btn" id="bk">Find another game</button><button class="btn b" id="hm">Home</button>`);$('sheet').className='hub';$('bk').onclick=()=>{title();lobby()};$('hm').onclick=title}
 function vsBack(){if(HT0>=0){const h=HT0;HT0=-1;if(HT!=h){HT=h;rebrand()}}}
@@ -89,35 +113,51 @@ const rosOf=(v,P,r)=>{const R=[];for(const i of v)R[P[i].s]=P[i];return r?fill_(
 function rosters(q){if(SU.cur!='draft'){const t=suTeams(q);return t.map(teamRos)}const P=draftPool(SU.id+SU.g),D=draftNow(q),a=leadMe()?0:1;return[0,1].map(w=>rosOf(D.T[w],P,seed_('fill'+SU.id+SU.g+(w?1-a:a))))}
 function suTeams(q){if(SU.cur=='draft'&&SU.tm==q.tm){const o=(SU.tm+7+(seed_('kit'+SU.id)()*18|0))%32;return SU.first?[SU.tm,o]:[o,q.tm]}if(SU.cur!='quick')return[SU.tm,q.tm];const r=seed_('quick'+SU.id+SU.g),a=r()*32|0,b=(a+1+(r()*31|0))%32;return leadMe()?[a,b]:[b,a]}
 function suTick(){if(!SU)return;const n=performance.now(),q=suPeer();if(q)SU.seen=n;if(SU.play)return;if(n-SU.seen>14000)return SU.res?suDraw():suEnd(SU.n+' left.');
- if(q&&SU.cur=='draft'&&q.m=='draft'&&q.g==SU.g&&!SU.res){const D=draftNow(q),left=Math.ceil((D.k?20:30)-(n-SU.at)/1000);if($('tmr'))$('tmr').textContent=D.k<14?Math.max(0,left):'';if(D.me&&left<=0)suPick(best_(D))}suDraw()}
+ if(q&&SU.cur=='draft'&&q.m=='draft'&&q.g==SU.g&&!SU.res){const D=draftNow(q),left=Math.ceil((D.k?20:30)-(n-SU.at)/1000);if($('tmr'))$('tmr').textContent=D.k<14?Math.max(0,left):'';const bar=$('tbr');if(bar)bar.style.transform=`scaleX(${clamp(left/(D.k?20:30),0,1)})`;if($('tmr'))$('tmr').className='tmr'+(left<=5?' low':'');if(D.me&&left<=0)suPick(best_(D))}suDraw()}
 function best_(D){const P=draftPool(SU.id+SU.g),have=new Set(D.T[0].map(i=>P[i].s));let b=-1;P.forEach((p,i)=>{if(!D.used[i]&&!have.has(p.s)&&(b<0||p.o>P[b].o))b=i});return b}
-function suPick(i){const q=suPeer();if(!q||q.g!=SU.g)return;const P=draftPool(SU.id+SU.g),D=draftNow(q);if(!D.me||D.used[i]||!P[i]||D.T[0].some(j=>P[j].s==P[i].s))return;SU.pk.push(i);suPub();suDraw()}
+function suPick(i){const q=suPeer();if(!q||q.g!=SU.g)return;const P=draftPool(SU.id+SU.g),D=draftNow(q);if(!D.me||D.used[i]||!P[i]||D.T[0].some(j=>P[j].s==P[i].s))return;SU.pk.push(i);SU.sel=-1;SU.qd=-1;suPub();suDraw()}
+// ---- the draft room ----
+const face_=(t,p)=>face(t,p.s,p.n,p.id),pos_=s=>POS[s][0],gradeOf=R=>{const v=DP.reduce((a,s)=>a+(R[s]?R[s].o:0),0)/7;return v>=4.3?'A+':v>=4?'A':v>=3.7?'B+':v>=3.4?'B':v>=3.1?'C+':v>=2.8?'C':'D'};
+function slots(t,l,R,on){return`<div class="ds ${on?'on':''}" style="--c:${LG[t][1]};--c2:${LG[t][3]}"><b>${l}</b>${DP.map(s=>{const p=R[s];return`<span class="${!p?'no':p.o>=4.5?'hi':p.o<=2.5?'lo':''}"><small>${pos_(s)}</small>${p?rate(p.o):''}</span>`}).join('')}</div>`}
+function draftUI(D,q,N){const P=draftPool(SU.id+SU.g),k=D?D.k:0,tt=suTeams(q),R=[0,1].map(w=>rosOf(D?D.T[w]:[],P)),have=new Set(DP.filter(s=>R[0][s])),U=D?D.used:{},lead=leadMe();
+ if(k==14){const g=R.map(gradeOf);return`<h2>The teams are set</h2><div class="stk"><div class="dg"><div style="--c:${LG[tt[0]][1]}"><small>You</small><b>${g[0]}</b></div><div style="--c:${LG[tt[1]][1]}"><small>${N}</small><b>${g[1]}</b></div></div><button class="btn gold" id="rdy">${SU.ok?`Waiting for ${N}`:q.ok?`${N} is ready. Start the game`:'Start the game'}</button></div>${DP.map(s=>{const[a,b]=[R[0][s],R[1][s]],c=(p,t,w)=>`<div class="${w?'w':''}" style="--c:${LG[t][1]}">${face_(t,p)}<span><b>${sur(p.n)}</b><small>${SKILL[s][p.k][0]}</small></span><em>${rate(p.o)}</em></div>`;return`<div class="dm">${c(a,tt[0],a.o>b.o)}<i>${pos_(s)}</i>${c(b,tt[1],b.o>a.o)}</div>`}).join('')}`}
+ // the board: best players at spots you still need, or one position
+ if(SU.flt!='best'&&!DP.includes(SU.flt))SU.flt='best';const best=SU.flt=='best',L=P.map((p,i)=>i).filter(i=>best?!U[i]&&!have.has(P[i].s):P[i].s==SU.flt).sort((a,b)=>(U[a]?1:0)-(U[b]?1:0)||P[b].o-P[a].o),can=i=>D&&!U[i]&&!have.has(P[i].s);
+ if(SU.sel>=0&&!can(SU.sel))SU.sel=-1;if(SU.qd>=0&&!can(SU.qd))SU.qd=-1;const me=D&&D.me,sel=SU.sel>=0?SU.sel:me?best_(D):SU.qd,sp=P[sel];
+ return`<div class="stk dr"><h2 class="${me?'my':''}">${me?'Your pick':N+' is picking'}<span id="tmr" class="tmr"></span></h2><div class="tb"><i id="tbr"></i></div><div class="do">${SNAKE.map((w,j)=>`<i class="${j<k?'dn':j==k?'cu':''}" style="background:${LG[tt[(w==0)==lead?0:1]][1]}"></i>`).join('')}</div>${slots(tt[0],'You',R[0],me)}${slots(tt[1],N,R[1],!me)}
+ <div class="fl"><button data-ft="best" aria-pressed="${best}">Best</button>${DP.map(s=>`<button data-ft="${s}" aria-pressed="${SU.flt===s}" class="${have.has(s)?'ok':''}">${pos_(s)}</button>`).join('')}</div></div>
+ <div class="pgr">${L.map(i=>{const p=P[i],w=U[i];return`<button class="pc ${w?'tk_':have.has(p.s)?'fl_':''} ${i==sel?'sel':''}" data-sl="${i}" ${can(i)?'':'disabled'} style="--c:${LG[tt[w==2?1:0]][1]};--c2:${LG[tt[w==2?1:0]][3]}"><em>${rate(p.o)}</em><u class="ps">${pos_(p.s)}</u>${face_(tt[w==2?1:0],p)}<b>${sur(p.n)}</b><small>${w?(w==1?'Yours':N):SKILL[p.s][p.k][0]}</small></button>`}).join('')}</div>
+ <div class="db">${sp?`<div style="--c:${LG[tt[0]][1]}">${face_(tt[0],sp)}<span><b>${sp.n}</b><small>${POS[sp.s][1]}, ${rate(sp.o)}</small><small class="skl"><b>${SKILL[sp.s][sp.k][0]}.</b> ${SKILL[sp.s][sp.k][1]}</small></span></div>${me?`<button class="btn gold" data-dp="${sel}">Draft ${sur(sp.n)}</button>`:`<button class="btn ${SU.qd==sel?'gold':'b'}" data-qd="${sel}">${SU.qd==sel?'Saved as your next pick':'Save as my next pick'}</button>`}`:`<p class="ls">Tap a player to line up your next pick.</p>`}</div>`}
+function drafted(D,q){ // tell both rooms who just went
+ const P=draftPool(SU.id+SU.g),w=(SNAKE[D.k-1]==0)==leadMe()?0:1,i=D.T[w][D.T[w].length-1],p=P[i];if(!p)return;const t=suTeams(q)[w],e=$('dan');e.innerHTML=`<div style="--c:${LG[t][1]};--c2:${LG[t][3]}">${face_(t,p)}<span><small>Pick ${D.k}. ${w?SU.n+' drafts':'You draft'}</small><b>${p.n}</b><small>${POS[p.s][1]}, ${rate(p.o)}</small></span></div>`;e.hidden=false;e.style.animation='none';void e.offsetWidth;e.style.animation='';clearTimeout(drafted.t);drafted.t=setTimeout(()=>{e.hidden=true},2100)}
+// a short box score: each phone counts the plays it ran itself and tells the other
+function myBox(){let p=0,r=0;const P=G.ps||{};for(const k in P)if(k[0]=='0'){p+=num(P[k].py);r+=num(P[k].ry)}return[Math.round(p),Math.round(r)]}
+function vsBox(){const a=myBox(),b=Array.isArray(MP.bx)?MP.bx.map(v=>num(v)):[0,0],row=(l,i)=>`<tr><td>${a[i]}</td><th>${l}</th><td>${b[i]||0}</td></tr>`;return a[0]+a[1]+b[0]+b[1]!=0?`<table class="bx"><tr><td>You</td><th></th><td>${MP.n}</td></tr>${row('Passing yards',0)}${row('Rushing yards',1)}</table>`:''}
+
 function suMode(m){SU.cur=m;SU.ok=m=='quick'?1:0;SU.pk=[];SU.at=performance.now();suPub()}
 const units=R=>`<div class="un">${DP.map(s=>{const p=R[s];return`<span class="${!p?'no':p.o>=4.5?'hi':p.o<=2.5?'lo':''}"><small>${POS[s][0]}</small><b>${p?rate(p.o):'-'}</b></span>`}).join('')}</div>`;
 const sideCard=(t,l,s,R)=>`<div class="vc" style="--c:${LG[t][1]};--c2:${LG[t][3]}"><svg viewBox="0 0 40 40" aria-hidden="true">${crest(t)}</svg><div><small>${l}</small><b>${LG[t][0]}</b><small>${s}</small></div>${units(R)}</div>`;
 function suDraw(){if(!SU||SU.play)return;const q=suPeer(),n=performance.now();
  if(SU.res){const e=$('rst');if(e)e.textContent=!q&&n-SU.seen>3000?SU.n+' left.':q&&q.g>SU.g?SU.n+' wants a rematch.':'';if($('rm'))$('rm').disabled=!q&&n-SU.seen>3000;return}
  const here=q&&q.g==SU.g;if(here){const m=SU.first?SU.md:q.md;if(m!=SU.cur){suMode(m);SU.key=''}}
- const sync=here&&q.m==SU.cur&&SU.cur,D=sync&&SU.cur=='draft'?draftNow(q):null;if(D&&D.k!=SU.dk){SU.dk=D.k;SU.at=n}
+ const sync=here&&q.m==SU.cur&&SU.cur,D=sync&&SU.cur=='draft'?draftNow(q):null;if(D&&D.k!=SU.dk){const was=SU.dk;SU.dk=D.k;SU.at=n;if(D.k>0&&was>=0&&D.k>was)drafted(D,q);if(D.me&&SU.qd>=0&&!D.used[SU.qd]){const i=SU.qd;SU.qd=-1;SU.at=n;setTimeout(()=>{if(SU&&!SU.play)suPick(i)},500)}}
  if(sync&&SU.ok&&q.ok&&(!D||D.k==14))return suGo(q);
- const slow=!q||q.g===undefined?n-SU.at>9000:0,key=JSON.stringify([here,q&&[q.g,q.m,q.tm,q.ok,q.pk],SU.cur,SU.tm,SU.ok,SU.pk,slow,SU.n]);if(key==SU.key&&$('suX'))return;SU.key=key;
+ const slow=!q||q.g===undefined?n-SU.at>9000:0,key=JSON.stringify([here,q&&[q.g,q.m,q.tm,q.ok,q.pk],SU.cur,SU.tm,SU.ok,SU.pk,slow,SU.n,SU.flt,SU.sel,SU.qd]);if(key==SU.key&&$('suX'))return;SU.key=key;
  const y=$('sheet').scrollTop,keep=SU.scr==SU.cur+(D?D.k==14:'');SU.scr=SU.cur+(D?D.k==14:'');let h='',N=SU.n;const back='<button class="btn b" id="suX">Leave</button>';
  if(!here)h=`<h2>${N}</h2><p>${slow?`Still waiting. If this stays here, ask ${N} to refresh the page so you both have the newest game.`:q&&q.g<SU.g?`Waiting for ${N} to tap Rematch.`:'Connecting.'}</p>`+back;
  else if(!SU.cur)h=SU.first?`<h2>How do you want to play?</h2><p>${N} is here. Pick a mode.</p>${Object.keys(VSM).map(k=>`<button class="mc md_ vm" data-md="${k}" style="--c:${{teams:'#1b73a6',draft:'#b3202c',quick:'#2f5a34'}[k]}"><span class="ln">${ic(VSM[k][2],34)}</span><span><b>${VSM[k][0]}</b><small>${VSM[k][1]}</small></span></button>`).join('')}`+back:`<h2>You are in</h2><p>${N} is picking the mode: teams, a draft, or a quick game.</p>`+back;
  else if(SU.cur=='quick')h=`<h2>Quick game</h2><p>Starting.</p>`+back;
  else if(SU.cur=='teams')h=`<h2>Pick your team</h2><div class="stk">${sideCard(SU.tm,'You',SU.ok?'Ready':'Tap Ready when you are set',teamRos(SU.tm))}${sideCard(q.tm,N,q.ok?'Ready':'Still choosing',teamRos(q.tm))}<button class="btn gold" id="rdy">${SU.ok?`Waiting for ${N}. Tap to change`:'Ready'}</button></div><p class="ls">Every team is equally strong overall. Gold is its star, red is its weak spot.</p><div class="tg">${LG.map((T,i)=>`<button data-vt="${i}" aria-pressed="${i==SU.tm}" style="background:${T[1]}" ${SU.ok?'disabled':''}><svg viewBox="0 0 40 40" aria-hidden="true">${crest(i)}</svg><span>${T[2]}<b>${T[0]}</b></span></button>`).join('')}</div>${SU.first?'<button class="btn b" id="cm">Change mode</button>':''}`+back;
- else{const P=draftPool(SU.id+SU.g),R=[0,1].map(w=>rosOf(D?D.T[w]:[],P)),k=D?D.k:0,have=new Set(R[0].filter(Boolean).map(p=>p.s)),tt=suTeams(q),top=(sideCard(tt[0],'You',`${7-have.size?7-have.size+' to pick':'Full team'}`,R[0])+sideCard(tt[1],N,q.ok?'Ready':`${7-R[1].filter(Boolean).length?7-R[1].filter(Boolean).length+' to pick':'Full team'}`,R[1]));
-  h=k==14?`<h2>Draft done</h2><div class="stk">${top}<button class="btn gold" id="rdy">${SU.ok?`Waiting for ${N}`:'Start the game'}</button></div>`+back:
-  `<div class="stk"><h2 class="${D&&D.me?'my':''}">${D&&D.me?'Your pick':N+' is picking'} <span id="tmr" class="tmr"></span></h2>${top}</div>${DP.map((s,u)=>`<h3>${POS[s][1]}</h3><div class="pgr">${[0,1,2].map(j=>{const i=u*3+j,p=P[i],w=D&&D.used[i];return`<button class="pc ${w?'tk_':have.has(s)?'fl':''}" data-dp="${i}" ${!D||!D.me||w||have.has(s)?'disabled':''} style="--c:${LG[tt[0]][1]};--c2:${LG[tt[0]][3]}"><em>${rate(p.o)}</em>${face(tt[0],p.s,p.n,p.id)}<b>${sur(p.n)}</b>${w?`<u>${w==1?'You':N}</u>`:star(p.o)}</button>`}).join('')}</div>`).join('')}`+back}
+ else h=draftUI(D,q,N)+back;
  sheet(h);$('sheet').className='hub';$('sheet').scrollTop=keep?y:0;$('suX').onclick=()=>{audio();suStop();title()};
  const on_=(s,f)=>document.querySelectorAll('#sheet '+s).forEach(b=>b.onclick=()=>{audio();f(b)});
- on_('[data-md]',b=>{SU.md=b.dataset.md;suMode(SU.md);SU.key='';suDraw()});on_('[data-vt]',b=>{SU.tm=+b.dataset.vt;suPub();suDraw()});on_('[data-dp]',b=>suPick(+b.dataset.dp));
+ on_('[data-md]',b=>{SU.md=b.dataset.md;suMode(SU.md);SU.key='';suDraw()});on_('[data-vt]',b=>{SU.tm=+b.dataset.vt;suPub();suDraw()});on_('[data-dp]',b=>suPick(+b.dataset.dp));on_('[data-sl]',b=>{SU.sel=+b.dataset.sl;suDraw()});on_('[data-qd]',b=>{const i=+b.dataset.qd;SU.qd=SU.qd==i?-1:i;SU.sel=i;suDraw()});on_('[data-ft]',b=>{SU.flt=b.dataset.ft=='best'?'best':+b.dataset.ft;$('sheet').scrollTop=0;suDraw()});
  if($('rdy'))$('rdy').onclick=()=>{audio();if(SU.cur=='draft'&&SU.ok)return;SU.ok=SU.ok?0:1;suPub();suDraw()};if($('cm'))$('cm').onclick=()=>{audio();SU.md='';suMode('');SU.key='';suDraw()}}
 function suGo(q){const T=suTeams(q),R=rosters(q),h=[...SU.id+SU.g].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7),lead_=leadMe();SU.play=1;SU.res=0;
- MP={R:SU.R,opp:SU.opp,n:SU.n,id:SU.id,ros:R,in:{a:0,w:0,cov:'c3',g:'',rdy:0,j:0},sa:0,sw:0,ring:[],ri:0,last:0,seen:performance.now(),tx:0,hu:-9,off:1e15,lat:.04};
- HT0=HT;if(HT!=T[0]){HT=T[0];rebrand()}MODE='';VEN=-1;home=false;newGame(6,vsUps(R[0]),{clock:300,wind:h%19-9,poss:lead_?0:1,ko:1,v:1,foe:LG[T[1]],op:T[1],oup:vsUps(R[1])});G.wx=(h>>>5)%7;opened();send(1);presnap()}
+ MP={R:SU.R,opp:SU.opp,n:SU.n,id:SU.id,ros:R,in:{a:0,w:0,cov:'c3',g:'',rdy:0,j:0},sa:0,sw:0,ring:[],ri:0,last:0,seen:performance.now(),tx:0,hu:-9,off:1e15,lat:.04,sn:0};SU.R.presence({rx:[0,0]}).catch(()=>{});sayUI();$('emo').hidden=false;
+ HT0=HT;if(HT!=T[0]){HT=T[0];rebrand()}MODE='';VEN=-1;home=false;newGame(6,vsUps(R[0]),{clock:300,wind:h%19-9,poss:lead_?0:1,ko:1,v:1,foe:LG[T[1]],op:T[1],oup:vsUps(R[1])});G.wx=(h>>>5)%7;opened();send(1);presnap();{const e=$('vsm');e.innerHTML=`<div>${sideCard(T[0],'You',R[0][0].n,R[0])}<b>vs</b>${sideCard(T[1],SU.n,R[1][0].n,R[1])}</div>`;e.hidden=false;e.style.animation='none';void e.offsetWidth;e.style.animation='';setTimeout(()=>{e.hidden=true},3000)}}
 function gone(w){if(!MP||MP.over)return;MP.over=1;const n=MP.n;closeMP();vsBack();home=true;show({});tip('');call('');low();$('bug').hidden=true;$('joy').hidden=true;sheet(`<h2>Game stopped</h2><p>${w}. ${n} is no longer in this game.</p><button class="btn" id="bk">Find another game</button><button class="btn b" id="hm">Home</button>`);$('bk').onclick=()=>{title();lobby()};$('hm').onclick=title}
-function closeMP(){MP=null;suStop()}
+function closeMP(){MP=null;vsOff();suStop()}
 
 // ---- sending ----
 const GK=['clock','los','first','down','pat','ko','ot','wind','fresh','fd','v','over','kx','ky','kz','kT','ksx','ksy','kl'];
@@ -132,8 +172,8 @@ function pack(){
  return m}
 // while your thumb is down, your own phone decides where your defender is; the other phone follows it
 const LIVE=['pass','hand','air','run'],own_=p=>p&&p==S.u&&S.joy&&LIVE.includes(S.ph)&&!(p.fall>0)&&!(p.stun>0)&&!p.push;
-function send(force){if(!MP)return;const n=performance.now();if(!force&&n-MP.tx<30)return;MP.tx=n;if(G.poss){const u=S.u;MP.in.t=Math.round(n);MP.in.p=own_(u)?[ix(u),Math.round(u.x*20),Math.round(u.y*20),Math.round(u.vx*10),Math.round(u.vy*10)]:0}
- if(G.poss==0||G.over)MP.R.presence({gm:{g:packG(),s:pack(),ev:MP.ring},in:null}).catch(()=>{});
+function send(force){if(!MP)return;const n=performance.now();const N=MP.R.net&&MP.R.net();if(!force&&n-MP.tx<(N&&N.direct?14:30))return;MP.tx=n;if(N&&N.ms>0)MP.lat+=(Math.min(N.ms/1000,.12)-MP.lat)*.08;if(G.poss){const u=S.u;MP.in.t=Math.round(n);MP.in.p=own_(u)?[ix(u),Math.round(u.x*20),Math.round(u.y*20),Math.round(u.vx*10),Math.round(u.vy*10)]:0}
+ if(G.poss==0||G.over)MP.R.presence({gm:{g:packG(),s:pack(),ev:MP.ring},in:null,bx:myBox()}).catch(()=>{});
  else MP.R.presence({...(MP.keep?{gm:MP.keep}:{gm:null}),in:{v:G.v,...MP.in}}).catch(()=>{})}
 // what just happened, numbered, so the other side plays each sound and call once
 function logEv(){if(!MP||G.poss)return;for(const e of ev){const o={...e,i:++MP.ri};if(o.p&&typeof o.p=='object')o.p=ix(o.p);for(const k in o)if(o[k]&&typeof o[k]=='object')delete o[k];else if(typeof o[k]=='number')o[k]=Math.round(o[k]*100)/100;MP.ring.push(o)}while(MP.ring.length>7)MP.ring.shift()}
@@ -151,9 +191,15 @@ function remoteDefense(pr,dt){ // the ball is ours: their thumb moves one defend
  if(i.t!==MP.it){MP.it=num(i.t);MP.ita=performance.now()}
  if(i.w>MP.sw){MP.sw=i.w;const d=S.all[i.s];if(d&&d.team&&!d.gone&&S.ph!='pre'&&S.ph!='dead')S.u=d}
  {const p=i.p,d=S.u;if(Array.isArray(p)&&d&&ix(d)==p[0]&&own_(d)&&!d.wr&&!(d.dive>0)&&!(d.ol&&d.hit&&S.t<d.beat)){const a=Math.min(.15,(performance.now()-MP.ita)/1000+(MP.lat||.04)),x=clamp(num(p[1])/20+num(p[3])/10*a,-HX-1,HX+1),y=num(p[2])/20+num(p[4])/10*a;if(hyp(x-d.x,y-d.y)<7){const e=1-Math.exp(-14*dt);d.x+=(x-d.x)*e;d.y+=(y-d.y)*e}}}
- if(i.a>MP.sa){MP.sa=i.a;if(S.ph=='kick'){if(S.kb===undefined)S.kb=S.t}else if(S.ph=='air'&&S.ball&&i.at>0){const b=S.ball,t=b.t;b.t=clamp(num(i.at,t),t-.35,t);action();b.t=t}else if(S.ph!='pre'&&S.ph!='dead')action()}}
+ if(i.a>MP.sa){MP.sa=i.a;if(S.ph=='kick'){if(S.kb===undefined)S.kb=S.t}else if(S.ph=='air'&&S.ball&&i.at>0){const b=S.ball,t=b.t;b.t=clamp(num(i.at,t),t-.35,t);action();b.t=t}else if(S.ph!='pre'&&S.ph!='dead'){const h=i.h,d=S.u,R=S.run;if(R&&d&&Array.isArray(h)&&!d.wr&&!(d.fall>0)&&!(d.stun>0)&&!d.push){const x=R.x+num(h[0],99),y=R.y+num(h[1],99);if(hyp(x-d.x,y-d.y)<2.4){d.x=x;d.y=y}}action()}}}
+const SAYS=['Nice play','Good game','Got lucky','Too easy','Your turn','Let\'s go'];
+function sayUI(){const b=$('emo'),p=$('emp');if(!p.childElementCount)p.innerHTML=SAYS.map((t,i)=>`<button data-sy="${i}">${t}</button>`).join('');b.onclick=()=>{p.hidden=!p.hidden};p.onclick=e=>{const k=e.target.dataset&&e.target.dataset.sy;if(k===undefined||!MP)return;p.hidden=true;if(performance.now()-(MP.sy||0)<1500)return;MP.sy=performance.now();MP.R.presence({rx:[+k,++MP.sn]}).catch(()=>{});sayIt('You',SAYS[k])}}
+function sayIt(w,t){const e=$('say');e.textContent=w+': '+t;e.hidden=false;e.style.animation='none';void e.offsetWidth;e.style.animation='';clearTimeout(sayIt.t);sayIt.t=setTimeout(()=>{e.hidden=true},2600)}
+// signal chip and messages, a few times a second
+function vsHud(pr){const n=performance.now();if(pr&&Array.isArray(pr.rx)&&pr.rx[1]!==MP.rx){if(MP.rx!==undefined||pr.rx[1]>0){const t=SAYS[pr.rx[0]];if(t&&MP.rx!==undefined)sayIt(MP.n,t)}MP.rx=pr.rx[1]}if(pr&&Array.isArray(pr.bx))MP.bx=pr.bx;if(n-(MP.hu_||0)<600)return;MP.hu_=n;const N=MP.R.net?MP.R.net():{ms:MP.lat*1000},ms=Math.round(N.ms),e=$('net');e.hidden=!ms;e.className=MP.lag?'bad':ms<70?'':ms<140?'mid':'bad';e.lastChild.textContent=ms+' ms'}
+function vsOff(){for(const k of['net','emo','emp','say','vsm'])$(k).hidden=true}
 function mpTick(dt){ // true when the play is being run on the other device
- const pr=poll();if(!MP)return true;if(pr&&pr.su&&SU&&num(pr.su.g)>SU.g){const f=pr.su.fs;if(Array.isArray(f))G.sc=[num(f[1]),num(f[0])];mpFinish();return true}if(G.poss==0){remoteDefense(pr,dt);const m=pr&&pr.gm;if(m&&m.g&&num(m.g.v)>G.v){adopt(m.g);return true}
+ const pr=poll();if(!MP)return true;vsHud(pr);if(pr&&pr.su&&SU&&num(pr.su.g)>SU.g){const f=pr.su.fs;if(Array.isArray(f))G.sc=[num(f[1]),num(f[0])];mpFinish();return true}if(G.poss==0){remoteDefense(pr,dt);const m=pr&&pr.gm;if(m&&m.g&&num(m.g.v)>G.v){adopt(m.g);return true}
   if(S.ph=='pre'&&!$('pre').hidden&&!G.pat){MP.w8=(MP.w8||0)+dt;const ok=MP.rdy||MP.w8>14;$('hike').disabled=!ok;$('hike').textContent=ok?'Hike':'Waiting for their defense';if(MP.w8>40)$('hike').click()}return false}
  const m=pr&&pr.gm;if(m&&m.g){if(num(m.g.v)>G.v){adopt(m.g);return true}if(m.g.v==G.v&&m.s)apply(m,dt)}else glide(dt);
  tip(MP.lag?'Waiting for their connection':'');return true}
@@ -165,7 +211,7 @@ function apply(m,dt){
  if(s.k&&!S.k){const t=s.k[0]=='punt'?'punt':'fg';kickLine(t);snapRigs();cut();show({dfb:1});call(G.pat?'Extra point':t=='fg'?'Field goal try':'They punt','')}
  if(fresh){MP.age=0;
   // line this picture up with the sender's clock: how old it is, whatever the network did to it on the way
-  const nw=performance.now(),c=num(s.c),of=nw-c;MP.off=Math.min(MP.off+.4,of);if(Array.isArray(s.rt)&&s.rt[0]){const r=(nw-num(s.rt[0])-num(s.rt[1]))/2000;if(r>=0&&r<1)MP.lat+=(Math.min(r,.12)-MP.lat)*.1}
+  const nw=performance.now(),c=num(s.c),of=nw-c;MP.off=Math.min(MP.off+.4,of);if(!MP.R.net&&Array.isArray(s.rt)&&s.rt[0]){const r=(nw-num(s.rt[0])-num(s.rt[1]))/2000;if(r>=0&&r<1)MP.lat+=(Math.min(r,.12)-MP.lat)*.1}
   const age=ph=='dead'||ph=='pre'?0:clamp((of-MP.off)/1000,0,.2)+MP.lat;S.t=num(s.t)+age;S.run=S.all[s.r]||null;const u=S.all[s.u];if(s.u!==MP.hu){MP.hu=s.u;if(u)S.u=u}S.rb=s.rb;S.scr=s.sc;S.burst=num(s.bu);S.dir=num(s.d);S.type=THROWS[s.ty]?s.ty:'touch';S.gap=num(s.g,1);S.wrap=s.w?{n:1}:null;
   S.all.forEach((p,i)=>{const vx=num(P[i*4+2])/10,vy=num(P[i*4+3])/10,mine=own_(p);p.nx=num(P[i*4])/20+vx*age;p.ny=num(P[i*4+1])/20+vy*age;if(!mine){p.vx=vx;p.vy=vy}p.fall=p.stun=p.catch=p.arm=p.leap=p.dive=p.push=0});
   if(Array.isArray(s.X))for(const x of s.X){const p=S.all[x[0]];if(p)[p.fall,p.stun,p.catch,p.arm,p.leap,p.dive,p.push]=x.slice(1).map(v=>num(v))}
@@ -179,5 +225,5 @@ function apply(m,dt){
   const far=hyp(p.nx-p.x,p.ny-p.y)>(mine?7:5),e=far?1:1-Math.exp(-(mine?.5:12)*dt);if(!mine){p.x+=p.vx*dt;p.y+=p.vy*dt}p.x+=(p.nx-p.x)*e;p.y+=(p.ny-p.y)*e}
  if(Array.isArray(m.ev))for(const e of m.ev)if(num(e.i)>MP.last){MP.last=e.i;if(typeof e.e=='string'){const o={...e};if('p'in o)o.p=S.all[o.p]||null;ev.push(o)}}
 }
-function mpFinish(){const w=G.sc[0]>G.sc[1],n=MP.n;MP.over=1;send(1);MP=null;vsBack();SU.play=0;SU.res=1;SU.seen=performance.now();SU.fs=G.sc.slice();home=true;show({});tip('');call('');low();$('bug').hidden=true;$('joy').hidden=true;save.vs=save.vs||[0,0];save.vs[w?0:1]++;store();
- sheet(`<h2>${w?'You beat '+n:n+' wins'}</h2><p>Final score <b>${Math.max(...G.sc)} to ${Math.min(...G.sc)}</b>. You are ${save.vs[0]} and ${save.vs[1]} against friends.</p><p id="rst" role="status"></p><button class="btn gold" id="rm">Rematch</button><button class="btn b" id="hm">Leave</button>`);$('hm').onclick=()=>{audio();suStop();title()};const t1=performance.now();$('rm').onclick=()=>{if(!SU||performance.now()-t1<900)return;audio();Object.assign(SU,{g:SU.g+1,res:0,md:'',cur:'',ok:0,pk:[],dk:-1,at:performance.now(),key:''});suPub();suDraw()}}
+function mpFinish(){const w=G.sc[0]>G.sc[1],n=MP.n,bx=vsBox();MP.over=1;send(1);MP=null;vsOff();SU.ser[w?0:1]++;vsBack();SU.play=0;SU.res=1;SU.seen=performance.now();SU.fs=G.sc.slice();home=true;show({});tip('');call('');low();$('bug').hidden=true;$('joy').hidden=true;save.vs=save.vs||[0,0];save.vs[w?0:1]++;store();
+ sheet(`<h2>${w?'You beat '+n:n+' wins'}</h2><p>Final score <b>${Math.max(...G.sc)} to ${Math.min(...G.sc)}</b>. ${SU.ser[0]+SU.ser[1]>1?SU.ser[0]==SU.ser[1]?`The series is tied ${SU.ser[0]} to ${SU.ser[1]}.`:`${SU.ser[0]>SU.ser[1]?'You lead':n+' leads'} the series ${Math.max(...SU.ser)} to ${Math.min(...SU.ser)}.`:`You are ${save.vs[0]} and ${save.vs[1]} against friends.`}</p>${bx}<p id="rst" role="status"></p><button class="btn gold" id="rm">Rematch</button><button class="btn b" id="hm">Leave</button>`);$('hm').onclick=()=>{audio();suStop();title()};const t1=performance.now();$('rm').onclick=()=>{if(!SU||performance.now()-t1<900)return;audio();Object.assign(SU,{g:SU.g+1,res:0,md:'',cur:'',ok:0,pk:[],dk:-1,flt:'best',sel:-1,qd:-1,at:performance.now(),key:''});suPub();suDraw()}}
