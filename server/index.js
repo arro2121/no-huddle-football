@@ -106,6 +106,7 @@ export class Lobby extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, name TEXT NOT NULL, r REAL NOT NULL, w INT NOT NULL, l INT NOT NULL, t INT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, t INT NOT NULL, win REAL)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS byr ON players(r DESC)');
+    if (!this.sql.exec('PRAGMA table_info(players)').toArray().some(c => c.name === 'pl')) this.sql.exec('ALTER TABLE players ADD COLUMN pl INT NOT NULL DEFAULT 0');
   }
   at(w) { return w.deserializeAttachment() || {} }
   live() { return this.ctx.getWebSockets().filter(w => w.readyState === 1 && !this.at(w).gone) }
@@ -113,7 +114,7 @@ export class Lobby extends DurableObject {
   row(id) { return this.sql.exec('SELECT * FROM players WHERE id=?', id).toArray()[0] }
   card(p) {
     const n = p.w + p.l, k = n ? this.sql.exec('SELECT COUNT(*) c FROM players WHERE w+l>0 AND r>?', p.r).one().c + 1 : 0;
-    return { name: p.name, r: Math.round(p.r), w: p.w, l: p.l, rank: k };
+    return { name: p.name, r: Math.round(p.r), w: p.w, l: p.l, rank: k, pl: p.pl };
   }
   count() { const n = this.live().filter(w => this.at(w).id).length; for (const w of this.live()) this.tell(w, { on: n }) }
   async fetch() {
@@ -129,13 +130,15 @@ export class Lobby extends DurableObject {
     if (!at.id) {
       if (typeof m.k !== 'string' || !/^[a-f0-9]{32}$/.test(m.k)) return ws.close(4000, 'key');
       const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('nh:' + m.k)), id = Array.from(new Uint8Array(h).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
-      if (!this.row(id)) this.sql.exec('INSERT OR IGNORE INTO players VALUES(?,?,1000,0,0,?)', id, newName(), now);
+      if (!this.row(id)) this.sql.exec('INSERT OR IGNORE INTO players(id,name,r,w,l,t) VALUES(?,?,1000,0,0,?)', id, newName(), now);
       for (const w of this.live()) if (w !== ws && this.at(w).id === id) { w.serializeAttachment({ gone: 1 }); try { w.close(4001, 'replaced') } catch (e) {} }
       ws.serializeAttachment({ id, q: 0 }); this.tell(ws, { me: this.card(this.row(id)) }); this.top(ws); return this.count();
     }
     if (m.a === 'find') { ws.serializeAttachment({ id: at.id, q: now }); return this.pair(ws) }
     if (m.a === 'stop') return ws.serializeAttachment({ id: at.id, q: 0 });
     if (m.a === 'top') { this.tell(ws, { me: this.card(this.row(at.id)) }); return this.top(ws) }
+    // three bot games set the starting rating, once, before any ranked game. The top tiers have to be earned against people
+    if (m.a === 'place') { if (Number.isInteger(m.r)) this.sql.exec('UPDATE players SET r=?, pl=1 WHERE id=? AND pl=0 AND w+l=0', Math.min(1200, Math.max(800, m.r)), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
     if (m.a === 'name') { this.sql.exec('UPDATE players SET name=? WHERE id=?', newName(), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
   }
   top(ws) { this.tell(ws, { top: this.sql.exec('SELECT name,r,w,l FROM players WHERE w+l>0 ORDER BY r DESC, w DESC LIMIT 25').toArray().map(p => [p.name, Math.round(p.r), p.w, p.l]) }) }
