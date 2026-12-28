@@ -143,7 +143,7 @@ function build(){
  weatherFx(phone);
  flash=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(24),3)),new THREE.PointsMaterial({map:glow,size:4,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));flash.frustumCulled=false;scene.add(flash);
  // players
- const shadowOnly=new THREE.MeshBasicMaterial({skinning:true,colorWrite:false,depthWrite:false});GEO=mesh(PLAYER.hi);MDGEO=mesh(PLAYER.md);LOGEO=mesh(PLAYER.lo);fists(GEO);fists(MDGEO);
+ const shadowOnly=new THREE.MeshBasicMaterial({skinning:true,colorWrite:false,depthWrite:false});GEO=mesh(PLAYER.hi);MDGEO=mesh(PLAYER.md);LOGEO=mesh(PLAYER.lo);for(const g of[GEO,MDGEO,LOGEO]){const p=g.attributes.position,r=g.attributes.rough;for(let i=0;i<p.count;i++){const q=r.getX(i);if((q<2?q*255:q)>135&&(q<2?q*255:q)<145&&p.getY(i)<.3)p.setXYZ(i,0,.97,0)}}fists(GEO);fists(MDGEO);
  for(const t of[0,1])for(let i=0;i<10;i++){const q=skeleton(),k=t?awayK('#1d5b46'):homeK(),tx=kit(k,NUM[i],(t?NAME2:NAMES)[i],SKIN[(i*(t?5:7)+(t?2:3))%6]);tx.anisotropy=8;kitTex[t][i]=tx;const m=new THREE.SkinnedMesh(GEO,skinMat(tx));m.receiveShadow=true;m.frustumCulled=false;const sk=new THREE.Skeleton(q.list,q.inv);{const c=new THREE.SkinnedMesh(LOGEO,shadowOnly);c.castShadow=true;c.frustumCulled=false;c.bind(sk,new THREE.Matrix4());scene.add(c)}m.bind(sk,new THREE.Matrix4());scene.add(m,q.root);q.m=m;q.t=t;q.no=NUM[i];q.sk=SKIN[(i*(t?5:7)+(t?2:3))%6];q.nm=(t?NAME2:NAMES)[i];pool[t].push(q)}
  for(const t of pool)t.forEach((q,i)=>{const B=i>0&&i<6?[.040,.022,.012]:i==7||i==9?[.012,.014,.010]:i==0?[.004,.002,0]:[-.004,.004,.005];q.m.material.bk.value.set(...B);dressUp(q,i)});
  sidelines();
