@@ -2,7 +2,7 @@
 const SHOT={},shotQ=[];let studio=null;
 const hash_=s=>{let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return h};
 // a placeholder that fills itself in: team index, position slot, name, seed for the face, framing
-function face(i,s,n,id,cls=''){const no=[7,11,24,13,88,66,97,54,21,33][s<0?0:s]||7,k=[i,no,n,hash_(id||n)%6,cls].join('|');return`<img class="pt ${cls}" alt="" data-pt="${k}" ${SHOT[k]?`src="${SHOT[k]}"`:''}>`}
+function face(i,s,n,id,cls='',num){const no=num||[7,11,24,13,88,66,97,54,21,33][s<0?0:s]||7,k=[i,no,n,hash_(id||n)%6,cls,LVK].join('|');return`<img class="pt ${cls}" alt="" data-pt="${k}" ${SHOT[k]?`src="${SHOT[k]}"`:''}>`}
 function studioUp(){if(studio)return studio;const Sc=new THREE.Scene(),C=new THREE.PerspectiveCamera(20,1,.1,10),k=new THREE.DirectionalLight('#fff4e6',2.5),r=new THREE.DirectionalLight('#9fc0ff',3.2),l=new THREE.DirectionalLight('#dfe8ff',.55);k.position.set(-1.6,2.8,-2.6);r.position.set(2.4,2.3,1.6);l.position.set(2,.8,-2);Sc.add(k,r,l,new THREE.HemisphereLight('#c9d6ee','#2a241e',.42));
  const P=[q=>{q.ual.rotation.set(.05,0,-.10);q.uar.rotation.set(.05,0,.10);q.fal.rotation.x=.25;q.far.rotation.x=.25;q.hd.rotation.set(.06,.22,0)},q=>{q.ual.rotation.set(.35,.2,-.35);q.uar.rotation.set(.35,-.2,.35);q.fal.rotation.set(1.5,0,.95);q.far.rotation.set(1.5,0,-.95);q.hd.rotation.set(.04,.12,0)}];
  return studio={Sc,C,G:P.map(p=>bake(GEO,p)),M:new THREE.Mesh(),rt:new THREE.WebGLRenderTarget(4,4,{format:THREE.RGBAFormat}),c:document.createElement('canvas')}}

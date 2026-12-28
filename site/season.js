@@ -190,7 +190,7 @@ function cloudPut(){clearTimeout(clT);clT=setTimeout(()=>{if(cl&&save.fr)cl.set(
 // ---- how you play the season, and drives your defense plays without you ----
 function setup_(){return`<section class="cd st_"><p>You play</p>${seg([[0,'Both sides'],[1,'Offense only']],save.dsim?1:0,'ds')}<p>Difficulty, also for win streaks</p>${dfs()}</section>`}
 // the other team's whole possession, play by play, with the same clock and the same stats as a game you play
-function simDrive(R=Math.random){const L=[],P=G.ps=G.ps||{},ad=(k,o)=>plus(P[k]=P[k]||{},o),T=G.foe||foe(),pl=FR.tm[G.op].pl,me=FR.ros,nm=s=>pl[s]?sur(pl[s].n):'the '+['quarterback','back','receiver','receiver','tight end'][s],dn_=s=>me[s]?sur(me[s].n):'the defense',U=k=>(G.ups||{})[k]||0;
+function simDrive(R=Math.random){const L=[],P=G.ps=G.ps||{},ad=(k,o)=>plus(P[k]=P[k]||{},o),T=G.foe||foe(),pl=G.vr?G.vr[1]:FR.tm[G.op].pl,me=G.vr?G.vr[0]:FR.ros,nm=s=>pl[s]?sur(pl[s].n):'the '+['quarterback','back','receiver','receiver','tight end'][s],dn_=s=>me[s]?sur(me[s].n):'the defense',U=k=>(G.ups||{})[k]||0;
  const h=clamp((G.lv-1)/9*.75+DH[dif()],0,1)-.38,cv=U('cover'),ru=U('rush'),pick=(a,w)=>{let r=R()*w.reduce((x,y)=>x+y,0);for(let i=0;i<a.length;i++)if((r-=w[i])<0)return a[i];return a[0]};
  const spot=y=>y==50?'the 50':y<50?'their '+y:'your '+(100-y),over=()=>G.sc[0]!=G.sc[1]&&(G.ot||G.clock<=0),kick=()=>{kickoff(0)},O={L,s0:0,y:0,t:'',m:''};
  const done=(t,m)=>{O.t=t;O.m=m;O.over=over();if(!O.over&&G.clock<=0&&!G.ot)G.ot=1;O.y=clamp(O.y,0,100);return O};
@@ -216,7 +216,7 @@ function simDrive(R=Math.random){const L=[],P=G.ps=G.ps||{},ad=(k,o)=>plus(P[k]=
   if(inb&&(run||g>0)){ad('0:'+tk,{tk:1});if(R()<.1){G.st.hit=(G.st.hit||0)+1}}
   if(!G.ot)G.clock=Math.max(0,G.clock-tm-(inb?need<0?16:need>0?8:12:0));y+=g;O.y=y;if(y>=f){d=1;f=Math.min(100,y+10)}else if(++d>4){return turn(y,'Stopped on fourth down','')}}
  return turn(Math.min(80,y+38),'You forced a punt','')}
-function theirDrive(){const a=[...G.sc],c0=G.clock,D=simDrive(),T=foe(),n=D.L.length,X=D.L.slice(-5),good=G.sc[1]==a[1];
- S.ph='pre';hud();if(!D.over)packS(),saveFr();show({});tip('');call('');$('bug').hidden=false;const u=Math.round(c0-G.clock),next=D.over?'':G.pat?'You scored. Kick or go for two.':G.ko?'You get the kickoff.':`You start on ${G.los==50?'the 50':G.los<50?'your own '+Math.round(G.los):'their '+Math.round(100-G.los)}.`;
+function theirDrive(){const a=[...G.sc],c0=G.clock,_a=crClk(2.2),D=simDrive(),_c=crClk(1/2.2),T=foe(),n=D.L.length,X=D.L.slice(-5),good=G.sc[1]==a[1];
+ S.ph='pre';hud();if(!D.over&&MODE=='fr')packS(),saveFr();show({});tip('');call('');$('bug').hidden=false;const u=Math.round(c0-G.clock),next=D.over?'':G.pat?'You scored. Kick or go for two.':G.ko?'You get the kickoff.':`You start on ${G.los==50?'the 50':G.los<50?'your own '+Math.round(G.los):'their '+Math.round(100-G.los)}.`;
  sheet(`<h2>${D.t}</h2><p>${T[0]} drive, ${n} ${n==1?'play':'plays'}${u?', '+mmss(u):''}</p><div class="dvf" style="--c:${T[1]}" role="img" aria-label="Drive chart"><i style="left:${Math.min(D.s0,D.y)}%;width:${Math.max(1,Math.abs(D.y-D.s0))}%"></i><b style="left:${clamp(D.y,2,98)}%"></b></div><ul class="dvl">${n>5?`<li><span>Earlier</span>${n-5} more ${n==6?'play':'plays'}</li>`:''}${X.map(([w,t])=>`<li><span>${w}</span>${t}</li>`).join('')}</ul><p class="dvs">${next||(G.sc[0]>G.sc[1]?'You win':'Final')+' '+G.sc[0]+' to '+G.sc[1]}</p><button class="btn gold" id="dv">${D.over?'Final whistle':G.pat?'Continue':'Take the field'}</button>`);
  roar(good?.4:.12);$('dv').onclick=()=>{audio();$('sheet').hidden=true;if(D.over)finish();else{if(!G.pat)G.fresh=1;presnap()}}}

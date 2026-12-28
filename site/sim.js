@@ -80,7 +80,8 @@ function aimAt(tx,ty){const q=S.qb;tx=clamp(tx,-HX-4,HX+4);ty=clamp(ty,q.y+3,Mat
  const T=airT(hyp(tx-q.x,ty-q.y));let best=null,bd=3.4;for(const w of S.wr){if(w.role=='rb')continue;const c=lead(w,T),d=hyp(c.x-tx,c.y-ty);if(d<bd){bd=d;best={w,c}}}
  if(best&&bd<2.2){tx=lerp(tx,best.c.x,.4);ty=lerp(ty,best.c.y,.4)}
  return{x:tx,y:ty,w:best&&best.w,rx:tx,ry:ty,err:1}}
-function pressure(){let m=9;for(const d of S.def)if(d.role=='dl'||d.rush)m=Math.min(m,hyp(d.x-S.qb.x,d.y-S.qb.y));return m}
+const xp_=k=>G.cr&&G.cr.x[k]||0;
+function pressure(){let m=9;for(const d of S.def)if(d.role=='dl'||d.rush||G.cr&&d==S.u)m=Math.min(m,hyp(d.x-S.qb.x,d.y-S.qb.y));return m}
 function spread(d,held){const sp=hyp(S.qb.vx,S.qb.vy);return(.3+d*.02)*THROWS[S.type].err*(1+2*Math.exp(-held/(.3-up('arm')*.06)))*(sp>1.5?1.6:1)*(pressure()<2.6?1.5:1)}
 function arc(q,a,T){const z0=2.2,z1=S.type=='lob'?2.2:1.5;return{z0,vz:(z1-z0)/T+5.35*T}}
 function throwTo(a,err=0){S.thr=1;const q=S.qb,r=err*Math.sqrt(Math.random()),n=rnd(6.283),x=a.x+Math.cos(n)*r,y=a.y+Math.sin(n)*r,T=airT(hyp(x-q.x,y-q.y));
@@ -119,7 +120,7 @@ function fumble(R,dx,dy){S.ph='loose';S.run=null;S.rb=0;R.fall=1.6;R.stun=1.8;R.
 const base=p=>p.role=='ol'?5:p.role=='dl'?5.6:p.role=='qb'?5.6:Math.min(8,p.spd);
 function chaos(dt){
  const u=S.u,F=S.loose,R=S.run;S.grace-=dt;S.safe-=dt;S.burst-=dt;S.mcd-=dt;S.fat=Math.max(0,(S.fat||0)-dt*.62);
- const user=(p,v)=>S.joy?(go(p,p.x+S.joy.x*6,p.y+S.joy.y*6,v,dt,30),1):0;
+ const user=(p,v)=>S.joy?(go(p,p.x+S.joy.x*6,p.y+S.joy.y*6,v*(1+(G.poss?xp_('spd')*.022:0)),dt,30),1):0;
  if(S.ph=='loose'){F.t+=dt;F.vz-=10.7*dt;F.x+=F.vx*dt;F.y+=F.vy*dt;F.z+=F.vz*dt;if(F.z<.15){F.z=.15;F.vz=Math.abs(F.vz)*.55;F.vx=F.vx*.6+rnd(-1.4,1.4);F.vy=F.vy*.6+rnd(-1.4,1.4);if(Math.abs(F.vz)<.8)F.vz=0}
   F.x=clamp(F.x,-HX+.3,HX-.3);
   for(const p of S.all){if(p.fall>0||p.stun>0){go(p,p.x,p.y,0,dt);continue}if(p==u&&user(p,base(p)*1.12));else{const r=hyp(F.x-p.x,F.y-p.y);if(r<11)go(p,F.x+F.vx*.2,F.y+F.vy*.2,base(p)*(p.team?.96:.9),dt,20);else go(p,p.x,p.y,1,dt)}
@@ -141,7 +142,7 @@ function catchTap(){const b=S.ball;if(S.ph!='air'||S.fair||G.poss&&!live2()||!b|
 function land(){
  const b=S.ball,q=S.qb,near=a=>a.map(p=>[p.stun>0?99:hyp(p.x-b.tx,p.y-b.ty),p]).sort((p,q)=>p[0]-q[0])[0],[o,w]=near(S.wr.filter(w=>w.role!='rb')),[d,c]=near(S.db),h=G.poss==0?up('hands'):0,u=S.u;
  if(Math.abs(b.tx)>HX||b.ty>110)return end('inc',0,{why:'Out of bounds'});
- if(u&&u.jq){const r=hyp(u.x-b.tx,u.y-b.ty);if(r<2.1+(S.tk>0?.6:0)){u.catch=.6;if(u.jq==2&&r<Math.min(1.4,o+.2)+(S.tk>0?.8:0))return b.ty>=100?end('int',b.ty,{p:u}):runBack(u,'int');if(Math.random()<(u.jq==2?1:.85))return end('inc',0,{why:u.jq==2?'Perfect swat':'Swatted away',mine:1})}}
+ if(u&&u.jq){const r=hyp(u.x-b.tx,u.y-b.ty);if(r<2.1+xp_('ball')*.16+(S.tk>0?.6:0)){u.catch=.6;if(u.jq==2&&r<Math.min(1.4+xp_('ball')*.14,o+.2+Math.max(0,xp_('ball'))*.1)+(S.tk>0?.8:0))return b.ty>=100?end('int',b.ty,{p:u}):runBack(u,'int');if(Math.random()<(u.jq==2?1:.85))return end('inc',0,{why:u.jq==2?'Perfect swat':'Swatted away',mine:1})}}
  const J=!G.poss&&b.jq>0?b.jq:0;
  // laying out for it: full stretch, down where he lands
  if(b.how=='dive'&&o<=.75)b.how=S.cst='low';
@@ -174,7 +175,7 @@ const slide=d=>{if(S.ph=='pass')S.qb.tx=clamp(S.qb.x+d*3.2,-8,8)};
 // moves strung together get weaker until he has caught his breath.
 const freeMoves=()=>!G.poss||S.ph=='ret';
 function spend(){if(!freeMoves()){if(S.moves<1)return 0;S.moves--}S.ft=S.fat||0;S.fat=Math.min(3.2,S.ft+1);S.mid=(S.mid||0)+1;return 1}
-function beat(d,k){if(d.jid===S.mid)return d.jr;const p=power(S.run)-.7,m=(HEFT[d.role]||1)-.9,t=S.ft||0,you=d==S.u&&(G.poss||MP)?.07:0,lv=G.poss?0:(S.de||0)*.10;
+function beat(d,k){if(d.jid===S.mid)return d.jr;const p=power(S.run)-.7,m=(HEFT[d.role]||1)-.9,t=S.ft||0,you=d==S.u&&(G.poss||MP)?.07+xp_('tk')*.035:0,lv=G.poss?0:(S.de||0)*.10;
  const c=clamp(k?.56+p*.10+up('juke')*.05*(G.poss?0:1)-t*.21-you-lv:.55+p*.42-m*.55-t*.21-you-lv,.04,.82);d.jid=S.mid;return d.jr=Math.random()<c?1:0}
 function move(k){if(S.ph!='run'||S.burst>0||S.mcd>0||!spend())return;S.mcd=k?.46:.72;if(S.wrap){const p=clamp(.10-(G.poss?.05:0)+power(S.run)*.15-(S.wrap.n-1)*.16+(k?0:.04)-(S.ft||0)*.05,.02,.5);if(Math.random()>p){S.wrap.t-=.05;emit('fight');return}free(S.run,!k)}S.safe=k?.26:.34;S.burst=k?.24:.36;S.dir=k;emit(k?'juke':'truck');
  // a good juke freezes the man in front of him; a bad one he reads
@@ -199,6 +200,7 @@ function aiQB(dt){if(S.scr)return aiScr(dt);if(S.t<1.35)return;if(S.rn===undefin
   if(ty=='bullet')for(const d of S.db){const l=hyp(c.x-q.x,c.y-q.y),k=((d.x-q.x)*(c.x-q.x)+(d.y-q.y)*(c.y-q.y))/(l*l);if(k>.3&&k<.92&&hyp(q.x+(c.x-q.x)*k-d.x,q.y+(c.y-q.y)*k-d.y)<1)m-=2}
   const v=Math.min(m,4)*1.25+Math.min(18,c.y-G.los)*.05;if(v>bv){bv=v;b={x:c.x,y:c.y,ty,m,w}}}
  const n=pressure(),late=S.t>lerp(3.4,2.9,S.oe);
+ if(G.cr&&n<3.6&&S.t>1&&Math.random()<lerp(.30,.55,S.oe)){if(b&&b.m>1.6){S.tell={w:b.w,ty:'bullet',t:.16,x:b.x,y:b.y};return}if(Math.random()<.5){S.type='touch';throwTo({x:q.x<0?-HX-3:HX+3,y:q.y+14});return}}
  if((n<3.1&&(!b||b.m<2.6)||S.t>2.4&&(!b||b.m<2))&&Math.random()<lerp(.10,.30,S.oe))return scramble();
  if(b&&S.t<S.pt&&b.m<3.3&&n>2.4)return;
  if(b&&(b.m>lerp(2.4,1.8,S.oe)&&S.t>1.2||late&&b.m>.9||n<1.9&&Math.random()<.35+S.oe*.3)){S.tell={w:b.w,ty:b.ty,t:lerp(.7,.4,S.oe)-S.X*KN.tell,x:b.x,y:b.y}}
@@ -295,7 +297,7 @@ function vision(R){S.vt=(S.vt||0)-1;if(S.vt>0)return S.vs||0;S.vt=9;let bv=-99,b
 // ---- tackling: weight, speed, angle and balance decide it, not first touch ----
 const BAL=[.18,.27,-.10,.50,.32];
 const HEFT={dl:1.22,lb:1.06,s:.88,cb:.78};
-function power(R){const b=R.role=='rb'?1:R.role=='qb'?.42:R.i==3&&!S.ko?.72:.50;return b+(G.poss?S.oe*.16:up('juke')*.07+up('legs')*.05)+(S.tk>0&&!G.poss?.4:0)+(R.fire?.18:0)}
+function power(R){const b=R.role=='rb'?1:R.role=='qb'?.42:R.i==3&&!S.ko?.72:.50;return b+(G.poss?S.oe*.16:up('juke')*.05+up('legs')*.04+xp_('pow')*.08)+(S.tk>0&&!G.poss?.4:0)+(R.fire?.18:0)}
 function shake(R,d,hard){d.wr=0;d.push=0;d.mt=S.t+1.5;d.stun=hard?1.4:.8;d.fall=hard||Math.random()<.6?1.1:0;S.stiff={t:.45,d};emit('broke',{x:d.x,y:d.y})}
 function contact(R,d,rx,ry,close,held,lunge){
  if(d.wr||S.t<(d.mt||0))return 0;const v=hyp(R.vx,R.vy),dx=d.x-R.x,dy=d.y-R.y,l=hyp(dx,dy)||1,face=v>1?(dx*R.vx+dy*R.vy)/l/v:0,m=HEFT[d.role]||1;
@@ -310,7 +312,7 @@ function contact(R,d,rx,ry,close,held,lunge){
 function drag(R,dt){const w=S.wrap;w.t-=dt;const f=clamp(w.t/w.T,0,1),sp=R.spd*(.27+.38*f)*(w.n>1?.55:1)*(.72+power(R)*.32),v=hyp(R.vx,R.vy);if(v>sp){R.vx*=sp/v;R.vy*=sp/v}
  for(const d of S.def)if(d.wr){d.push=1;const e=1-Math.exp(-16*dt);d.x+=R.vx*dt+(R.x+d.ox-d.x)*e;d.y+=R.vy*dt+(R.y+d.oy-d.y)*e;d.vx=R.vx;d.vy=R.vy}
  // one honest chance to rip free while only one man has him
- if(w.try&&w.t<w.T*w.try){w.try=0;if(w.n==1&&Math.random()<clamp(power(R)*(G.poss?.24:.36)-.10*(HEFT[w.d.role]||1)-(w.d==S.u?.1:0)-(S.brk||0)*.10,.01,.45))return free(R)}
+ if(w.try&&w.t<w.T*w.try){w.try=0;if(w.n==1&&Math.random()<clamp(power(R)*(G.poss?.24:.36)-.10*(HEFT[w.d.role]||1)-(w.d==S.u?.1+xp_('tk')*.05:0)-(S.brk||0)*.10,.01,.45))return free(R)}
  if(w.t<=0)end('tackle',Math.min(R.y+clamp(R.vy*.22,0,1.1),99.6),{p:w.d,hx:w.rx*.3,hy:Math.max(0,w.ry*.3),drag:1})}
 function free(R,hard){for(const d of S.def)if(d.wr)shake(R,d,hard);S.wrap=null;S.brk=(S.brk||0)+1;S.grace=.30;S.wob=.25;R.vx*=1.15;R.vy=Math.max(R.vy,R.spd*.62)}
 // ---- downs, scoring and the clock ----

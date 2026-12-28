@@ -1,3 +1,4 @@
+let LVK='pro';
 // Pro Football League: 32 teams, two conferences, eight divisions.
 // [nickname, colour, city, second colour, stadium, what stands behind it, uniform: helmet, pants, stripes]
 const LG=[
