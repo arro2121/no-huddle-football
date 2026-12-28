@@ -50,7 +50,7 @@ function man(team,role,x,y,spd,o){return{team,role,x,y,vx:0,vy:0,spd,h:team?Math
 function lineup(play,cov){
  const L=G.los,hard=G.hd!==undefined?G.hd:live2()?(G.lv-1)/9:clamp((G.lv-1)/9*.75+DH[dif()],0,1),mine=G.poss==0,X=live2()?0:EDGE[dif()];S.X=X;
  const oe=mine?0:.06+.94*hard,de=mine?hard:.3; // how good each side is
- Object.assign(S,{ph:'pre',lk:0,lw:0,wf:0,lc:0,spin:0,hurd:0,vm:0,gold:0,gt:0,gz:0,lock:0,flag:null,pen:null,t:0,ball:null,run:null,res:null,focus:1,moves:2+(hard>.4),fat:0,ft:0,mcd:0,aim:null,safe:0,steer:0,burst:0,rb:0,pump:1,joy:null,k:null,qbT:0,why:'',oe,de,tell:null,tk:0,gap:rnd()<.5?-1:1,gapT:.9,big:0,loose:null,hot:0,wob:0,scr:0,ko:0,thr:0,wrap:null,stiff:null,brk:0,vt:0,vs:0,as:0,rn:undefined,sv:null,cst:'',qy:G.los-8.2});
+ Object.assign(S,{ph:'pre',bob:0,lk:0,lw:0,wf:0,lc:0,spin:0,hurd:0,vm:0,gold:0,gt:0,gz:0,lock:0,flag:null,pen:null,t:0,ball:null,run:null,res:null,focus:1,moves:2+(hard>.4),fat:0,ft:0,mcd:0,aim:null,safe:0,steer:0,burst:0,rb:0,pump:1,joy:null,k:null,qbT:0,why:'',oe,de,tell:null,tk:0,gap:rnd()<.5?-1:1,gapT:.9,big:0,loose:null,hot:0,wob:0,scr:0,ko:0,thr:0,wrap:null,stiff:null,brk:0,vt:0,vs:0,as:0,rn:undefined,sv:null,cst:'',qy:G.los-8.2});
  S.play=play||S.play;if(cov)S.call=cov;const P=S.play,run=P.run!==undefined,c=S.call;
  const ws=mine?8+up('legs')*.28:lerp(8.1,8.8,hard)+X*KN.ws;
  S.qb=man(0,'qb',0,L-5,5.2,{tx:0});
@@ -146,16 +146,33 @@ function chaos(dt){
   if(r<1.15&&S.grace<0){if(S.safe>0&&beat(o,S.dir)){o.stun=S.dir?.8:1.2;if(!S.dir){o.fall=1.2;S.wob=.2;emit('hit',{x:o.x,y:o.y})}}else return end('ret',Math.max(.5,R.y),{p:o})}}
 }
 // how the receiver will go up for this one, settled just before it arrives
-function howCatch(b){const w=b.w;if(!w||S.ko)return;if(S.gold){b.how=S.cst=['one','one','high'][rnd(3)|0];b.t1=b.t;b.dz=2.72-(b.type=='lob'?2.2:1.5);return}const left=b.T-b.t,d=hyp(b.tx-w.x,b.ty-w.y),miss=d-w.spd*1.06*left,n=S.db.reduce((m,c)=>Math.min(m,c.fall?9:hyp(c.x+c.vx*left*.6-b.tx,c.y+c.vy*left*.6-b.ty)),9),v=hyp(w.vx,w.vy),bx=b.tx-b.x0,by=b.ty-b.y0,away=v>4?(w.vx*bx+w.vy*by)/v/(hyp(bx,by)||1):0;
- b.how=miss>.85?'dive':Math.abs(b.tx)>HX-1.5&&Math.abs(b.tx)<HX+.3?'toe':n<1.7&&b.type!='bullet'?'high':away>.80&&b.type!='bullet'?'over':miss>.45||v>6&&Math.random()<.16?'one':b.type=='bullet'&&Math.random()<.35?'low':n<1.5?'high':'catch';S.cst=b.how;b.t1=b.t;b.dz=({high:2.72,toe:2.5,one:2.3,over:2.0,low:.95,dive:.55}[b.how]||1.6)-(b.type=='lob'?2.2:1.5)}
+// the last few steps: he adjusts his feet to the ball if you got him close enough
+function reachBall(w,dt){const b=S.ball,l=b.T-b.t,dx=b.tx-w.x,dy=b.ty-w.y,d=hyp(dx,dy);if(l<.55&&d<2.2&&d>.05){const s=Math.min(d,2.6*dt);w.x+=dx/d*s;w.y+=dy/d*s}}
+function howCatch(b){const w=b.w;if(!w||S.ko)return;if(S.gold&&w!=S.me){b.how=S.cst=['one','one','high'][rnd(3)|0];b.t1=b.t;b.dz=2.72-(b.type=='lob'?2.2:1.5);return}const left=b.T-b.t,d=hyp(b.tx-w.x,b.ty-w.y),miss=d-w.spd*1.06*left,n=S.db.reduce((m,c)=>Math.min(m,c.fall?9:hyp(c.x+c.vx*left*.6-b.tx,c.y+c.vy*left*.6-b.ty)),9),v=hyp(w.vx,w.vy),bx=b.tx-b.x0,by=b.ty-b.y0,away=v>4?(w.vx*bx+w.vy*by)/v/(hyp(bx,by)||1):0;
+ b.how=miss>.85?'dive':Math.abs(b.tx)>HX-1&&Math.abs(b.tx)<HX+.3?'toe':n<1.7&&b.type!='bullet'?'high':away>.80&&b.type!='bullet'?'over':miss>.45||v>6&&Math.random()<.16?'one':b.type=='bullet'&&Math.random()<.35?'low':n<1.5?'high':'catch';S.cst=b.how;b.t1=b.t;b.dz=({high:2.72,toe:2.5,one:2.3,over:2.0,low:.95,dive:.55}[b.how]||1.6)-(b.type=='lob'?2.2:1.5)}
 // a perfect throw still has to be caught: the ring closes in slow motion and the window is small
 const GTAP=.055,slowOff=()=>!!live2()||typeof calm!='undefined'&&!!calm,GS=()=>slowOff()?.7:.42,GW=()=>slowOff()?.05:S.me&&!G.poss?.016:MODE=='cr'&&G.cr&&G.cr.vis>97?.025:.021;
 function catchTap(){const b=S.ball;if(S.ph!='air'||S.fair||G.poss&&!live2()||!b||b.jq)return;if(S.gold){const r=b.T-b.t;if(r>GS())return;const e=Math.abs(r-GTAP),w=GW();b.jq=e<w?2:e<w*2.2?1:-1;emit('ctap',{q:b.jq,g:1});return}const r=Math.abs(b.T-b.t-.10);b.jq=r<.085?2:r<.2?1:-1;emit('ctap',{q:b.jq})}
+// your own receiver: where he is, how tight the coverage is and what kind of catch it is all matter
+function myCatch(b,c,d){const w=b.w,r=hyp(w.x-b.tx,w.y-b.ty),H=b.how=r>1.0?'dive':b.how=='dive'?'one':b.how||'catch',h=up('hands'),tight=c&&d<1.5?1.5-d:0,no=why=>{S.gold=0;w.catch=.3;if(H=='dive'){w.fall=1.3;w.stun=1.1}tip_(b,tight>.3);return end('inc',0,{why})};
+ if(Math.abs(b.tx)>HX||b.ty>110){S.gold=0;return end('inc',0,{why:'Out of bounds'})}if(r>2.3)return no('Out of reach');
+ const p=clamp(({dive:.80,one:.86,toe:.88,high:.93,low:.93,over:.95}[H]||.97)-tight*.24+h*.05,.35,.985);if(Math.random()>p)return no(tight>.3?'Broken up':H=='one'||H=='dive'?'Off his fingertips':'Dropped');
+ S.cst=H=='dive'?'dive':H;S.gt=.95;w.x=lerp(w.x,b.tx,.45);w.y=lerp(w.y,b.ty,.45);
+ if(H=='dive'){S.run=w;w.catch=.42;w.fall=9;emit('catch',{keep:0,how:'dive'});S.how='catch';return b.ty>=100?end('td',100,{how:'catch',lay:1,gold:1}):end('tackle',Math.max(w.y,b.ty),{p:null,lay:1,great:1,gold:1})}
+ if(tight>.2&&Math.random()<.4)S.bob=.36;if(b.ty>=100){S.run=w;w.catch=1;return end('td',100,{how:'catch',gold:1})}
+ if(c&&d<1.6)c.stun=Math.max(c.stun||0,.12);return start(w,{over:.95,catch:.82,one:.66,low:.42,high:.34,toe:.2}[H]||.7)}
+// a ball knocked away or dropped comes off the hands and bounces
+function tip_(b,hard){const l=hyp(b.tx-b.x0,b.ty-b.y0)||1,f=hard?rnd(.5,3):rnd(1.5,3.5);b.dv=[(b.tx-b.x0)/l*f+rnd(-3,3)*(hard?1.3:.5),(b.ty-b.y0)/l*f+rnd(-1,1)*(hard?2:.6),hard?rnd(1.5,4.2):rnd(.4,1.8)]}
+// your own defender: a clean break on the ball is usually a breakup. The pick is there when you beat him to the spot
+function myPick(b,u,o){const r=hyp(u.x-b.tx,u.y-b.ty),k=xp_('ball');if(!u.jq||r>2.0+k*.14+(S.tk>0?.5:0))return 0;const beat_=o-r,cut=u.y<b.ty+.3;u.x=lerp(u.x,b.tx,.3);u.y=lerp(u.y,b.ty,.3);u.catch=.5;
+ const p=u.jq==2&&r<1.35?clamp(.16+k*.075+clamp(beat_,-.6,1.4)*.22+(cut?.05:0)+(b.type=='lob'?.06:0)+(S.tk>0?.15:0),.05,.62):.03;
+ if(Math.random()<p){S.cst=u.leap>0?'high':'catch';if(Math.random()<.35)S.bob=.36;if(b.ty>=100)end('int',b.ty,{p:u});else runBack(u,'int');return 1}
+ if(Math.random()<(u.jq==2?.96:.76)-Math.max(0,r-1.1)*.25){const dr=u.jq==2&&beat_>.15&&r<1.1&&Math.random()<.45;tip_(b,!dr);end('inc',0,{why:dr?'Almost picked':u.jq==2?'Broken up by you':'Swatted away',mine:1});return 1}return 0}
 function land(){
  const b=S.ball,q=S.qb,near=a=>a.map(p=>[p.stun>0?99:hyp(p.x-b.tx,p.y-b.ty),p]).sort((p,q)=>p[0]-q[0])[0],[o,w]=near(S.wr.filter(w=>w.role!='rb')),[d,c]=near(S.db),h=G.poss==0?up('hands'):0,u=S.u;
- /* on the green circle and tapped on time: nobody else has a chance at it. Mistimed, it is a normal ball */if(S.gold&&!(b.jq==2&&b.w&&!(b.w==S.me&&hyp(b.w.x-b.tx,b.w.y-b.ty)>2.4))){S.gold=0;S.lost=1}if(S.gold){const W=b.w;W.x=lerp(W.x,b.tx,.7);W.y=lerp(W.y,b.ty,.7);for(const c of S.db)if(hyp(c.x-W.x,c.y-W.y)<1.9)c.stun=Math.max(c.stun||0,W==S.me?.2:.75);S.cst=b.how||'one';S.gt=.95;if(b.ty>=100){S.run=W;W.catch=1;return end('td',100,{how:'catch',gold:1})}return start(W,W==S.me?.6:.97)}
+ /* on the green circle and tapped on time: nobody else has a chance at it. Mistimed, it is a normal ball */if(S.gold&&!(b.jq==2&&b.w&&b.w!=S.me)){if(b.w!=S.me||b.jq!=2)S.gold=0,S.lost=1}if(S.gold&&b.w==S.me)return myCatch(b,c,d);if(S.gold){const W=b.w;W.x=lerp(W.x,b.tx,.7);W.y=lerp(W.y,b.ty,.7);for(const c of S.db)if(hyp(c.x-W.x,c.y-W.y)<1.9)c.stun=Math.max(c.stun||0,W==S.me?.2:.75);S.cst=b.how||'one';S.gt=.95;if(b.ty>=100){S.run=W;W.catch=1;return end('td',100,{how:'catch',gold:1})}return start(W,W==S.me?.6:.97)}
  if(Math.abs(b.tx)>HX||b.ty>110)return end('inc',0,{why:'Out of bounds'});
- if(u&&u.jq){const r=hyp(u.x-b.tx,u.y-b.ty);if(r<2.1+xp_('ball')*.16+(S.tk>0?.6:0)){u.catch=.6;if(u.jq==2&&r<Math.min(1.4+xp_('ball')*.14,o+.2+Math.max(0,xp_('ball'))*.1)+(S.tk>0?.8:0))return b.ty>=100?end('int',b.ty,{p:u}):runBack(u,'int');if(Math.random()<(u.jq==2?1:.85))return end('inc',0,{why:u.jq==2?'Perfect swat':'Swatted away',mine:1})}}
+ if(S.me&&G.poss){if(u&&myPick(b,u,o))return}else if(u&&u.jq){const r=hyp(u.x-b.tx,u.y-b.ty);if(r<2.1+xp_('ball')*.16+(S.tk>0?.6:0)){u.catch=.6;if(u.jq==2&&r<Math.min(1.4+xp_('ball')*.14,o+.2+Math.max(0,xp_('ball'))*.1)+(S.tk>0?.8:0))return b.ty>=100?end('int',b.ty,{p:u}):runBack(u,'int');if(Math.random()<(u.jq==2?1:.85))return end('inc',0,{why:u.jq==2?'Perfect swat':'Swatted away',mine:1})}}
  const J=!G.poss&&b.jq>0?b.jq:0;
  // laying out for it: full stretch, down where he lands
  if(b.how=='dive'&&o<=.75)b.how=S.cst='low';
@@ -163,9 +180,9 @@ function land(){
  if(o>1.7+h*.12)return d<1.1&&Math.random()<(G.poss?.1:.2)?runBack(c,'int'):end('inc',0,{why:'Off target'});
  // a defender on the far side of the receiver is shielded from the ball
  let sh=0;if(d<2.2){const ax=c.x-w.x,ay=c.y-w.y,bx=b.tx-q.x,by=b.ty-q.y,l=hyp(ax,ay)*hyp(bx,by)||1;sh=(ax*bx+ay*by)/l}
- const lob=b.type=='lob';let p=d<1.9?.96-(1.9-d)*(sh>.35?.26:.44)*(lob?.85:1)+h*.1-(d<o?.12:0):b.type=='bullet'&&b.T<.45?.93:.985;p-=Math.max(0,o-.6)*.18;p+=J==2?(1-p)*.62:J?(1-p)*.25:!G.poss&&b.jq<0?-.05:0;if(b.how=='high'&&d<1.9)p+=.05;if(w.fire)p+=.10;if(!G.poss&&d<2.4)p-=S.X*KN.con;
- if(Math.random()<p){w.vx||(w.vx=0);const f=hyp(w.vx,w.vy)/w.spd,H=b.how,keep=H=='over'?.97:H=='toe'?.25:J==2&&f>.5?.95:f>.8&&o<.9?.84:.35;S.cst=H||'catch';if(b.ty>=100){S.run=w;w.catch=1;return end('td',100,{how:'catch'})}return start(w,keep)}
- return d<1&&sh<.35&&Math.random()<(lob?.3:.2)*(G.poss?.45:1)?runBack(c,'int'):end('inc',0,{why:d<1.9?'Broken up':'Dropped'});
+ const lob=b.type=='lob';let p=d<1.9?.96-(1.9-d)*(sh>.35?.26:.44)*(lob?.85:1)+h*.1-(d<o?.12:0):b.type=='bullet'&&b.T<.45?.93:.985;p-=Math.max(0,o-.6)*.18;p+=J==2?(1-p)*.62:J?(1-p)*.25:!G.poss&&b.jq<0?-.05:0;if(b.how=='high'&&d<1.9)p+=.05;if(w.fire)p+=.10;if(w==S.me&&!G.poss&&!J)p-=.08;if(!G.poss&&d<2.4)p-=S.X*KN.con;
+ if(Math.random()<p){w.vx||(w.vx=0);const f=hyp(w.vx,w.vy)/w.spd,H=b.how,keep=H=='over'?.97:H=='toe'?.25:J==2&&f>.5?.95:f>.8&&o<.9?.84:.35;S.cst=H||'catch';if(J<2&&d<1.6&&Math.random()<.3)S.bob=.36;if(b.ty>=100){S.run=w;w.catch=1;return end('td',100,{how:'catch'})}return start(w,keep)}
+ tip_(b,d<1.9);return d<1&&sh<.35&&Math.random()<(lob?.3:.2)*(G.poss?c==S.me?.25:.45:1)?runBack(c,'int'):end('inc',0,{why:d<1.9?'Broken up':'Dropped'});
 }
 let LDIF=-1;
 const DIFN=['Rookie','Pro','All-Pro'],dif=()=>live2()?1:LDIF>=0?LDIF:typeof save!='undefined'&&save&&save.dif!==undefined?save.dif:DIF0;let DIF0=1;
@@ -199,7 +216,7 @@ function pickNear(x,y){if(S.me)return;let n=null,m=1e9;for(const d of S.db){if(d
 function swap(){if(S.me)return;if(G.poss==0&&!live2()||!S.u||S.ph=='ret'||S.ph=='dead')return;if(S.ph=='loose')return pickNear(S.loose.x,S.loose.y);if(S.ph=='air')return pickNear(S.ball.tx,S.ball.ty);if(S.ph=='run'){const o=S.u;let n=null,m=1e9;for(const d of S.def){if(d==o||d.stun>0||d.fall>0)continue;const r=hyp(d.x-S.run.x,d.y-S.run.y-2);if(r<m){m=r;n=d}}if(n)S.u=n;return}const o=[...S.db,...S.dl];S.u=o[(o.indexOf(S.u)+1)%o.length]}
 function action(){const u=S.u;if(!u||S.ko&&S.ph=='air'||u.fall>0||u.stun>0&&S.ph!='ret')return;
  if(S.ph=='ret'){if(S.burst>0||S.mcd>0||!spend())return;const k=S.joy&&Math.abs(S.joy.x)>.35?Math.sign(S.joy.x):0;S.mcd=k?.46:.72;S.safe=k?.28:.36;S.burst=k?.24:.36;S.dir=k;emit(k?'juke':'truck');return}
- if(S.ph=='air'){if(u.leap>0||u.jq)return;const e=Math.abs(S.ball.T-S.ball.t-.2),w=S.tk>0?1.6:1;u.jq=e<.1*w?2:e<.27*w?1:0;u.leap=.42;S.jumped=u.jq;emit('leap',{q:u.jq});{const w=S.ball.w,rem=S.ball.T-S.ball.t;if(!u.jq&&w&&rem>.42&&hyp(w.x-u.x,w.y-u.y)<1.6&&Math.random()<.6)flagOn('Pass interference','d',{spot:S.ball.ty,first:1,x:w.x,fy:w.y,you:1})}return}
+ if(S.ph=='air'){if(u.leap>0||u.jq)return;const e=Math.abs(S.ball.T-S.ball.t-.2),w=S.tk>0?1.6:1;u.jq=e<(S.me?.085:.1)*w?2:e<.27*w?1:0;u.leap=.42;S.jumped=u.jq;emit('leap',{q:u.jq});{const w=S.ball.w,rem=S.ball.T-S.ball.t;if(!u.jq&&w&&rem>.42&&hyp(w.x-u.x,w.y-u.y)<1.6&&Math.random()<.6)flagOn('Pass interference','d',{spot:S.ball.ty,first:1,x:w.x,fy:w.y,you:1})}return}
  if(S.ph=='run'){if(!u.dive){u.dive=.32;const R=S.run,dx=R.x+R.vx*.18-u.x,dy=R.y+R.vy*.18-u.y,l=hyp(dx,dy)||1;u.dx=dx/l;u.dy=dy/l;emit('juke')}return}
  if(S.ph!='pass'&&S.ph!='hand')return;
  if(u.role=='dl'||u.rush){if(u.hit&&S.t<u.beat){const j=S.joy&&Math.abs(S.joy.x)>.3?Math.sign(S.joy.x):0;if(j==S.gap){u.beat=S.t;u.x+=S.gap*.7;u.hot=1;const o=u.ol;if(o)o.stun=.7;emit('shed')}else{u.beat+=j?.3:-.12-up('rush')*.08;emit('shove')}S.gapT=rnd(.5,.9);S.gap=rnd()<.5?-1:1}}
@@ -243,7 +260,7 @@ function step_(dt){
   else if(S.ph=='hand'&&w.bt)go(w,lerp(w.bt.x,S.wr[1].x,.2),w.bt.y-.5,w.spd,dt,24);
   else if(S.ph=='pass'&&w==S.me&&!G.poss)wrMove(w,dt);
   else if(S.ph=='pass'||S.ph=='hand')route(w,dt);
-  else if(S.ph=='air'){if(w==b.w&&w==S.me&&S.joy)go(w,clamp(w.x+S.joy.x*6,-HX+.3,HX-.3),Math.min(w.y+S.joy.y*6,109.6),w.spd*1.08*hyp(S.joy.x,S.joy.y),dt,30);else if(w==b.w){const d=hyp(b.tx-w.x,b.ty-w.y),tl=Math.max(.08,b.T-b.t);go(w,b.tx,b.ty,Math.min(w.spd*1.06,d/tl+.6),dt,34)}else route(w,dt)}
+  else if(S.ph=='air'){if(w==b.w&&w==S.me&&S.joy)go(w,clamp(w.x+S.joy.x*6,-HX+.3,HX-.3),Math.min(w.y+S.joy.y*6,109.6),w.spd*1.08*hyp(S.joy.x,S.joy.y),dt,30),reachBall(w,dt);else if(w==b.w){const d=hyp(b.tx-w.x,b.ty-w.y),tl=Math.max(.08,b.T-b.t);go(w,b.tx,b.ty,Math.min(w.spd*1.06,d/tl+.6),dt,34)}else route(w,dt)}
   else if(R&&S.ph=='run'){const t=w.bt;if(t){go(w,lerp(t.x,R.x,.32),lerp(t.y-.5,R.y,.22),w.spd*1.04,dt,26);w.blk=t}else go(w,w.x,w.y+4,w.spd*.7,dt)}
   else go(w,w.x,w.y,0,dt)}
  R=S.run; // a handoff may just have happened
@@ -276,14 +293,14 @@ function step_(dt){
   else if(d.z){const[zx,zy,zr]=d.z;let tx=zx,ty=zy,bd=zr;for(const w of S.wr){const r=hyp(w.x-zx,(w.y-zy)*(d.deep&&w.y>zy?.15:1));if(r<bd){bd=r;tx=lerp(zx,w.x,.72);ty=d.deep?Math.max(zy-2,w.y+2.2):lerp(zy,w.y,.6)}}go(d,tx,Math.min(ty,108),d.spd*(d.deep?1:.86),dt,17)}
  }
  if(S.ph=='air'){b.t+=dt;if(!b.how&&b.T-b.t<.66)howCatch(b);const k=Math.min(1,b.t/b.T);b.x=lerp(b.x0,b.tx,k);b.y=lerp(b.y0,b.ty,k);b.z=b.z0+b.vz*b.t-5.35*b.t*b.t;if(b.dz){const e=clamp((b.t-b.t1)/(b.T-b.t1),0,1);b.z+=b.dz*e*e*(3-2*e)}
-  if(k>.2&&k<.9)for(const d of S.db){const top=d.leap>0?3.3:2.45;if(b.z<top&&!d.tried&&hyp(d.x-b.x,d.y-b.y)<(d.leap>0?1.3:.75)){d.tried=1;d.catch=.4;const r=Math.random();if(r<(d.leap>0?.2:.07))return runBack(d,'int');if(r<(d.leap>0?.95:.5))return end('inc',0,{why:'Tipped away'})}}
+  if(k>.2&&k<.9)for(const d of S.db){const top=d.leap>0?3.3:2.45;if(b.z<top&&!d.tried&&hyp(d.x-b.x,d.y-b.y)<(d.leap>0?1.3:.75)){d.tried=1;d.catch=.4;const r=Math.random();if(r<(d==S.me?.05:d.leap>0?.2:.07))return runBack(d,'int');if(r<(d.leap>0?.95:.5)){tip_(b,1);return end('inc',0,{why:'Tipped away',mine:d==S.me?1:0})}}}
   if(k>=1)land()}
  else if(S.ph=='run')carry(dt);
- if(S.ph=='dead'){S.dt+=dt;for(const p of S.def)go(p,p.x,p.y,0,dt,8);
+ if(S.ph=='dead'){S.dt+=dt;{const b=S.ball,v=b&&b.dv;if(v&&S.res&&S.res.type=='inc'){v[2]-=10.7*dt;b.x+=v[0]*dt;b.y+=v[1]*dt;b.z+=v[2]*dt;if(b.z<.14){b.z=.14;v[2]=Math.abs(v[2])*.5;v[0]=v[0]*.6+rnd(-.9,.9);v[1]=v[1]*.6+rnd(-.9,.9);if(v[2]<.7)v[2]=v[0]=v[1]=0}}}for(const p of S.def)go(p,p.x,p.y,0,dt,8);
   // whoever made the tackle goes to the ground with him, not past him
   {const e=S.res,t=e&&e.p,o=e&&(e.type=='tackle'?S.run:e.type=='sack'?S.qb:null);if(t&&o&&t!=o&&t.team!=o.team){if(!e.at){const x=t.x-o.x,y=t.y-o.y,l=hyp(x,y)||1;e.at=1;S.tko=[x/l*.72,y/l*.72]}const k=1-Math.exp(-9*dt);t.x+=(o.x+S.tko[0]-t.x)*k;t.y+=(o.y+S.tko[1]-t.y)*k;t.vx=o.vx;t.vy=o.vy}}
   if(R)go(R,R.x,R.y+(S.res.type=='td'?6:S.res.td?-6:0),(S.res.type=='td'||S.res.td)&&S.dt<.75?5:0,dt,10);for(const o of[...S.dl,...S.ol])o.push=0;
-  if(b&&S.res.type=='inc'){b.z=Math.max(.12,b.z-dt*7);b.y+=dt*1.5}}
+  if(b&&!b.dv&&S.res.type=='inc'){b.z=Math.max(.12,b.z-dt*7);b.y+=dt*1.5}}
  apart(R,q)}
 function apart(R,q){if(S.gold)goldRoom(); // keep bodies from passing through each other
  const A=S.all;for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],c=A[j],dx=c.x-a.x,dy=c.y-a.y,d=hyp(dx,dy),m=.72;if(d<m&&d>1e-4&&!a.fall&&!c.fall){const k=(m-d)/d*.5,fa=a==R||a==q?.15:1,fc=c==R||c==q?.15:1;a.x-=dx*k*fa;a.y-=dy*k*fa;c.x+=dx*k*fc;c.y+=dy*k*fc}}

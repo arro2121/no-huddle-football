@@ -302,7 +302,7 @@ function handle(){logEv();for(const e of ev){const D=G.poss==1;if(MODE=='cr')crE
  if(e.e=='snap'){tone(180,120,.08,.2);noise(.25,.35,500);roar(.1);if(!D&&S.ph=='pass')types()}
  if(e.e=='throw'){noise(.16,.25,1800);roar(.14);show(D?{dfb:1}:{});if(!save.seen.thrown&&!D){save.seen.thrown=1;store()}}
  if(e.e=='pump')noise(.1,.18,1500);
- if(e.e=='catch'){if(!S.rb&&!S.ko&&!D){if(S.gold)roar(.5,.05),pop(e.how=='high'?'Perfect. Up top':'Perfect. One hand'),gain(.2);const N=S.gold?'':{dive:'Diving catch',one:'One hand',toe:'Toe tap',high:'High point'}[e.how];if(N){pop(N);roar(.34,.08);gain(e.how=='dive'?.18:.10)}}if(!S.rb){noise(.06,.5,2600);tone(240,120,.07,.25);if(!D&&e.keep>.5)call('','')}roar(S.ko?.32:.22,.15);if(S.ko)call('');if(ptr&&!D)ptr.pull=0,ptr.x=ptr.lx,ptr.y=ptr.ly;if(!D){S.joy=null;$('joy').hidden=true}show(D?{dfb:1}:crAuto()?{}:{foc:1})}
+ if(e.e=='catch'){if(!S.rb&&!S.ko&&!D){if(S.gold)roar(.5,.05),pop(S.run==S.me&&S.me?{dive:'Diving catch',over:'Over the shoulder',toe:'Toe tap',one:'One hand',high:'High point',low:'Low scoop'}[e.how]||'Perfect hands':e.how=='high'?'Perfect. Up top':'Perfect. One hand'),gain(.2);const N=S.gold?'':{dive:'Diving catch',one:'One hand',toe:'Toe tap',high:'High point'}[e.how];if(N){pop(N);roar(.34,.08);gain(e.how=='dive'?.18:.10)}}if(!S.rb){noise(.06,.5,2600);tone(240,120,.07,.25);if(!D&&e.keep>.5)call('','')}roar(S.ko?.32:.22,.15);if(S.ko)call('');if(ptr&&!D)ptr.pull=0,ptr.x=ptr.lx,ptr.y=ptr.ly;if(!D){S.joy=null;$('joy').hidden=true}show(D?{dfb:1}:crAuto()?{}:{foc:1})}
  if(e.e=='snap'&&S.gr)pop(S.gr>0?'Good read':'Fooled');
  if(e.e=='leap')pop(e.q==2?'Perfect':e.q?'Good':'Mistimed');
  if(e.e=='shed'){pop('Beat him');noise(.12,.6,600)}
@@ -322,7 +322,7 @@ function handle(){logEv();for(const e of ev){const D=G.poss==1;if(MODE=='cr')crE
  if(e.e=='kick'){noise(.10,1.1,650);tone(150,52,.13,.7);kickUp(S.qb.x,S.qb.y+.5,16,2.2);roar(.12);cp.s=.05;if(D)show({});tip('')}
  if(e.e=='doink'){tone(520,500,.5,.3,'triangle');tone(1240,1200,.4,.12);roar(.3,.05)}
  if(e.e=='truck'||e.e=='hit'){noise(.18,.8,420);tone(110,40,.16,.5);cp.s=.12}
- if(e.e=='flag'){throwFlag(e.x,e.fy);tone(1900,1700,.09,.10,'square');const F=S.flag;flagCard(F.free&&!D?'Free play':F.you?'Too early':'Flag on the play',F.free&&!D?'They jumped. Go deep':'')}
+ if(e.e=='flag'){throwFlag(e.x,e.fy);tone(1900,1700,.09,.10,'square');const F=S.flag||{};flagCard(F.free&&!D?'Free play':F.you?'Too early':'Flag on the play',F.free&&!D?'They jumped. Go deep':'')}
  if(e.e=='end'&&S.pen&&S.pen.acc){const P=S.pen,us_=(P.side=='o')==!D,T=e.type,who=us_?uN():foe()[0];S.aim=null;if(T=='tackle'||T=='sack'){for(const d of S.def)if(d.wr){d.fall=9;d.stun=9;d.push=0}const v=T=='sack'?S.qb:S.run;if(v&&e.p){v.fall=9;e.p.fall=9;e.p.stun=9}noise(.22,.9,380);cp.s=.15}setTimeout(whistle,150);roar(us_?.05:.34,.08);RP.want=0;show({});$('joy').hidden=true;
   call('');flagCard(P.n,flagText(P,who),1);continue}
  if(e.e=='end'){const T=e.type,g=e.fair?0:Math.round(e.y-G.los);S.aim=null;if(S.pen)flagCard(S.pen.n+' declined','The play stands');if(T=='tackle'||T=='sack'){for(const d of S.def)if(d.wr){d.fall=9;d.stun=9;d.push=0}noise(.22,1,380);tone(100,34,.22,.6);cp.s=.2;const v=T=='sack'?S.qb:S.run;if(v&&e.slide)v.fall=9;if(v&&e.p){v.fall=9;kickUp(v.x,v.y,e.big?40:22,e.big?3.4:2.4)}if(e.p){e.p.fall=9;e.p.stun=9}}
