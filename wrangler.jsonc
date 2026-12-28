@@ -6,7 +6,7 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "assets": { "directory": "./site", "binding": "ASSETS" },
-  // Live rooms for friend games
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  // Live rooms for games, and the waiting line with rankings for online draft
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "LOBBY", "class_name": "Lobby" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Lobby"] }]
 }

@@ -1,15 +1,17 @@
 // Friend games: each five character code opens one private room that holds two phones and passes messages between them.
-// Nothing is stored. Everything else on the site is a plain file from ./site.
+// Nothing is stored for those. Online draft: Lobby keeps the waiting line and the rankings, and opens a sealed room for each pair.
+// A player is a made-up name, a rating, wins and losses. Nobody can type a name or a message that a stranger would see.
+// Everything else on the site is a plain file from ./site.
 import { DurableObject } from 'cloudflare:workers';
 
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url), m = /^\/room\/([BCDFGHJKMNPQRTVWXZ2-9]{5})$/.exec(url.pathname);
-    if (!m) return env.ASSETS.fetch(req);
+    const url = new URL(req.url), m = /^\/(room|match)\/([BCDFGHJKMNPQRTVWXZ2-9]{5}|[a-f0-9]{32})$/.exec(url.pathname), online = url.pathname === '/online';
+    if (!online && (!m || (m[1] === 'match') !== (m[2].length === 32))) return env.ASSETS.fetch(req);
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('This address is only for live games.', { status: 426 });
     let from = ''; try { from = new URL(req.headers.get('Origin')).host } catch (e) {}
     if (from !== url.host) return new Response('Not allowed', { status: 403 });
-    return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(req);
+    return online ? env.LOBBY.get(env.LOBBY.idFromName('main')).fetch(req) : env.ROOMS.get(env.ROOMS.idFromName(m[2])).fetch(req);
   }
 };
 
@@ -22,6 +24,7 @@ export class Room extends DurableObject {
   async fetch(req) {
     const q = new URL(req.url).searchParams, id = (q.get('t') || '').slice(0, 24), how = q.get('h');
     const [client, server] = Object.values(new WebSocketPair());
+    if (new URL(req.url).pathname.startsWith('/match/')) return this.ranked(server, client, id);
     const all = this.live(), old = all.filter(w => w.deserializeAttachment()?.id === id), others = all.filter(w => !old.includes(w));
     this.ctx.acceptWebSocket(server); server.serializeAttachment({ id });
     // new: the code must be unused. join: someone must be waiting. back: a phone that lost its connection returns.
@@ -35,9 +38,131 @@ export class Room extends DurableObject {
     if (typeof msg !== 'string' || msg.length > 6000) return this.drop(ws, 1009, 'too big');
     const now = Date.now(); let r = this.rate.get(ws); if (!r || now - r.t > 1000) this.rate.set(ws, r = { t: now, n: 0 });
     if (++r.n > 60) return;
+    const at = ws.deserializeAttachment();
+    if (at?.p !== undefined && msg.startsWith('{"$')) return this.report(at.p, msg);
     for (const w of this.live(ws)) this.tell(w, msg);
   }
   webSocketClose(ws, code) { this.left(ws); try { ws.close(code >= 3000 && code < 5000 ? code : 1000) } catch (e) {} }
   webSocketError(ws) { this.left(ws) }
-  left(ws) { this.rate.delete(ws); if (!ws.deserializeAttachment()?.gone) for (const w of this.live(ws)) this.tell(w, 'by') }
+  left(ws) { this.rate.delete(ws); if (!ws.deserializeAttachment()?.gone) for (const w of this.live(ws)) this.tell(w, 'by'); if (ws.deserializeAttachment()?.p !== undefined) this.ctx.storage.setAlarm(Date.now() + 20000) }
+
+  // ---- ranked rooms: two sealed seats, and the room itself decides who won ----
+  async setup(m) { await this.ctx.storage.put({ m, seen: [0, 0], res: [null, null] }); await this.ctx.storage.setAlarm(Date.now() + 25000) }
+  async ranked(server, client, id) {
+    const S = await this.ctx.storage.get(['m', 'seen', 'end']), m = S.get('m'), p = m ? m.seats.findIndex(s => s.t === id) : -1;
+    const others = this.live(), old = others.filter(w => w.deserializeAttachment()?.p === p);
+    this.ctx.acceptWebSocket(server); server.serializeAttachment({ id, p: p < 0 ? undefined : p });
+    if (p < 0) this.drop(server, 4004, 'nobody');
+    else {
+      for (const w of old) this.drop(w, 4001, 'replaced');
+      for (const w of others) if (!old.includes(w)) { this.tell(w, 'hi'); this.tell(server, 'hi') }
+      if (S.get('end')) this.tell(server, JSON.stringify({ $e: S.get('end')[p] }));
+      else { const seen = S.get('seen'); if (!seen[p]) { seen[p] = 1; await this.ctx.storage.put('seen', seen) } }
+    }
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  // both phones send the final score; it only counts when they agree
+  async report(p, msg) {
+    let r; try { r = JSON.parse(msg).$r } catch (e) { return }
+    if (!Array.isArray(r) || r.length !== 2 || !r.every(v => Number.isInteger(v) && v >= 0 && v < 200)) return;
+    const S = await this.ctx.storage.get(['res', 'end']); if (!S.get('res') || S.get('end')) return;
+    const res = S.get('res'); if (res[p]) return; res[p] = r; await this.ctx.storage.put('res', res);
+    if (!res[1 - p]) return this.ctx.storage.setAlarm(Date.now() + 20000);
+    const a = Math.sign(res[0][0] - res[0][1]), b = Math.sign(res[1][1] - res[1][0]);
+    return this.settle(a === b ? (a > 0 ? 0 : a < 0 ? 1 : .5) : null);
+  }
+  async alarm() {
+    const S = await this.ctx.storage.get(['m', 'seen', 'res', 'end', 'wait']); if (!S.get('m')) return;
+    if (S.get('end')) { if (!this.live().length) await this.ctx.storage.deleteAll(); return }
+    const L = [0, 1].map(p => this.live().some(w => w.deserializeAttachment()?.p === p)), res = S.get('res'), seen = S.get('seen'), i = res[0] ? 0 : res[1] ? 1 : -1;
+    if (i >= 0) {
+      const d = res[i][0] - res[i][1];
+      if (d < 0) return this.settle(1 - i);
+      if (!L[1 - i]) return this.settle(L[i] ? (d > 0 ? i : .5) : null);
+      if (S.get('wait')) return this.settle(d > 0 ? i : .5);
+      await this.ctx.storage.put('wait', 1); return this.ctx.storage.setAlarm(Date.now() + 20000);
+    }
+    // nobody reported: whoever walked out loses, and a match that never really began does not count
+    if (L[0] && L[1]) return;
+    if (!L[0] && !L[1]) return this.settle(null);
+    return this.settle(seen[0] && seen[1] ? (L[0] ? 0 : 1) : null);
+  }
+  async settle(win) {
+    const m = await this.ctx.storage.get('m'), end = await this.env.LOBBY.get(this.env.LOBBY.idFromName('main')).finish(m.id, win);
+    await this.ctx.storage.put('end', end); await this.ctx.storage.setAlarm(Date.now() + 60000);
+    for (const w of this.live()) this.tell(w, JSON.stringify({ $e: end[w.deserializeAttachment().p] }));
+  }
+}
+
+const NA = ['Blitz', 'Turbo', 'Storm', 'Steel', 'Swift', 'Bold', 'Iron', 'Flash', 'Rapid', 'Solar', 'Royal', 'Sonic', 'Prime', 'Frost', 'Lucky', 'Mega'];
+const NB = ['Hawk', 'Lion', 'Wolf', 'Bear', 'Shark', 'Eagle', 'Tiger', 'Cobra', 'Bison', 'Raven', 'Moose', 'Otter', 'Ram', 'Bull', 'Comet', 'Viper'];
+const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
+const pick = a => a[crypto.getRandomValues(new Uint8Array(1))[0] % a.length], newName = () => pick(NA) + pick(NB) + (10 + crypto.getRandomValues(new Uint8Array(1))[0] % 90);
+
+export class Lobby extends DurableObject {
+  rate = new Map();
+  constructor(ctx, env) {
+    super(ctx, env); this.sql = ctx.storage.sql;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, name TEXT NOT NULL, r REAL NOT NULL, w INT NOT NULL, l INT NOT NULL, t INT NOT NULL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, t INT NOT NULL, win REAL)');
+    this.sql.exec('CREATE INDEX IF NOT EXISTS byr ON players(r DESC)');
+  }
+  at(w) { return w.deserializeAttachment() || {} }
+  live() { return this.ctx.getWebSockets().filter(w => w.readyState === 1 && !this.at(w).gone) }
+  tell(w, o) { try { w.send(JSON.stringify(o)) } catch (e) {} }
+  row(id) { return this.sql.exec('SELECT * FROM players WHERE id=?', id).toArray()[0] }
+  card(p) {
+    const n = p.w + p.l, k = n ? this.sql.exec('SELECT COUNT(*) c FROM players WHERE w+l>0 AND r>?', p.r).one().c + 1 : 0;
+    return { name: p.name, r: Math.round(p.r), w: p.w, l: p.l, rank: k };
+  }
+  count() { const n = this.live().filter(w => this.at(w).id).length; for (const w of this.live()) this.tell(w, { on: n }) }
+  async fetch() {
+    if (this.live().length > 2000) return new Response('Busy', { status: 503 });
+    const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server); server.serializeAttachment({});
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  async webSocketMessage(ws, msg) {
+    if (typeof msg !== 'string' || msg.length > 200) return ws.close(1009, 'too big');
+    const now = Date.now(); let r = this.rate.get(ws); if (!r || now - r.t > 1000) this.rate.set(ws, r = { t: now, n: 0 }); if (++r.n > 8) return;
+    let m; try { m = JSON.parse(msg) } catch (e) { return } if (!m || typeof m !== 'object') return;
+    const at = this.at(ws);
+    if (!at.id) {
+      if (typeof m.k !== 'string' || !/^[a-f0-9]{32}$/.test(m.k)) return ws.close(4000, 'key');
+      const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('nh:' + m.k)), id = Array.from(new Uint8Array(h).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
+      if (!this.row(id)) this.sql.exec('INSERT OR IGNORE INTO players VALUES(?,?,1000,0,0,?)', id, newName(), now);
+      for (const w of this.live()) if (w !== ws && this.at(w).id === id) { w.serializeAttachment({ gone: 1 }); try { w.close(4001, 'replaced') } catch (e) {} }
+      ws.serializeAttachment({ id, q: 0 }); this.tell(ws, { me: this.card(this.row(id)) }); this.top(ws); return this.count();
+    }
+    if (m.a === 'find') { ws.serializeAttachment({ id: at.id, q: now }); return this.pair(ws) }
+    if (m.a === 'stop') return ws.serializeAttachment({ id: at.id, q: 0 });
+    if (m.a === 'top') { this.tell(ws, { me: this.card(this.row(at.id)) }); return this.top(ws) }
+    if (m.a === 'name') { this.sql.exec('UPDATE players SET name=? WHERE id=?', newName(), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
+  }
+  top(ws) { this.tell(ws, { top: this.sql.exec('SELECT name,r,w,l FROM players WHERE w+l>0 ORDER BY r DESC, w DESC LIMIT 25').toArray().map(p => [p.name, Math.round(p.r), p.w, p.l]) }) }
+  // the closest rating in the waiting line
+  async pair(ws) {
+    const me = this.row(this.at(ws).id), L = this.live().filter(w => w !== ws && this.at(w).q && this.at(w).id !== me.id).map(w => ({ w, p: this.row(this.at(w).id) })).filter(x => x.p).sort((a, b) => Math.abs(a.p.r - me.r) - Math.abs(b.p.r - me.r));
+    if (!L.length) return;
+    const o = L[0], id = hex(16), seats = [{ t: hex(12) }, { t: hex(12) }], ids = [o.p.id, me.id];
+    o.w.serializeAttachment({ id: ids[0], q: 0 }); ws.serializeAttachment({ id: ids[1], q: 0 });
+    this.sql.exec('DELETE FROM matches WHERE t<?', Date.now() - 86400000); this.sql.exec('INSERT INTO matches VALUES(?,?,?,?,NULL)', id, ids[0], ids[1], Date.now());
+    await this.env.ROOMS.get(this.env.ROOMS.idFromName(id)).setup({ id, seats });
+    const C = [this.card(o.p), this.card(me)], first = crypto.getRandomValues(new Uint8Array(1))[0] & 1;
+    [o.w, ws].forEach((w, p) => this.tell(w, { m: { id, t: seats[p].t, f: p === first ? 1 : 0, me: C[p], opp: C[1 - p] } }));
+  }
+  // called by the match room only. win: 0 or 1 for the seat that won, .5 for a tie, null when it does not count
+  finish(id, win) {
+    const m = this.sql.exec('SELECT * FROM matches WHERE id=?', id).toArray()[0], none = [{ void: 1 }, { void: 1 }];
+    if (!m || m.win !== null || win === null) return none;
+    const a = this.row(m.a), b = this.row(m.b); if (!a || !b) return none;
+    // the same two people can only move the rankings a few times a day
+    const n = this.sql.exec('SELECT COUNT(*) c FROM matches WHERE win IS NOT NULL AND t>? AND ((a=? AND b=?) OR (a=? AND b=?))', Date.now() - 86400000, m.a, m.b, m.b, m.a).one().c, counts = n < 4;
+    const s = win === 0 ? 1 : win === 1 ? 0 : .5, ex = 1 / (1 + 10 ** ((b.r - a.r) / 400)), K = p => p.w + p.l < 10 ? 48 : 28;
+    const d = counts ? [K(a) * (s - ex), K(b) * (ex - s)] : [0, 0];
+    this.sql.exec('UPDATE matches SET win=? WHERE id=?', win, id);
+    if (counts) [a, b].forEach((p, i) => { const x = i ? 1 - s : s; this.sql.exec('UPDATE players SET r=MAX(100,r+?), w=w+?, l=l+?, t=? WHERE id=?', d[i], x === 1 ? 1 : 0, x === 0 ? 1 : 0, Date.now(), p.id) });
+    return [a, b].map((p, i) => { const x = i ? 1 - s : s, c = this.card(this.row(p.id)); return { win: x, d: c.r - Math.round(p.r), same: counts ? 0 : 1, me: c } });
+  }
+  webSocketClose(ws, code) { this.rate.delete(ws); ws.serializeAttachment({ gone: 1 }); try { ws.close(code >= 3000 && code < 5000 ? code : 1000) } catch (e) {} this.count() }
+  webSocketError(ws) { this.rate.delete(ws); ws.serializeAttachment({ gone: 1 }); this.count() }
 }

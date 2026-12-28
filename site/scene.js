@@ -90,7 +90,7 @@ let VG,TG,VM,TM;function dressUp(q,i){if(!VG){VG=new THREE.SphereGeometry(.119,1
 let GEO,LOGEO,kitTex=[[],[]];
 // Every star wears his own name. The four defensive stars change jerseys with possession, since both units share bodies.
 const DNUM={2:97,5:54,6:21,7:33},SLOT={0:0,7:1,6:2,8:3,9:4},DSLOT={2:6,5:7,6:8,7:9},kitDef=[{},{}],kitKey=[{},{}],nmOff=[[],[]],nmDef=[{},{}];let kpos=-1;
-function dress(){for(const t of[0,1]){const L=MP&&MP.ros?MP.ros[t]:MODE=='fr'&&FR?t?FR.tm[G.op].pl:FR.ros:null,T=t?foe():LG[HT],K=t?awayK(T[1],T[0][0].toUpperCase(),LG.indexOf(T)):homeK(),B=t?NAME2:NAMES,q0=T[1]+T[0][0]+'|',fix=(old,no,nm,q)=>{const x=kit(K,no,nm,q.sk);x.anisotropy=8;if(old)old.dispose();return x},up=n=>sur(n).toUpperCase();
+function dress(){for(const t of[0,1]){const L=MP&&MP.ros?MP.ros[t]:G.vr?G.vr[t]:MODE=='fr'&&FR?t?FR.tm[G.op].pl:FR.ros:null,T=t?foe():LG[HT],K=t?awayK(T[1],T[0][0].toUpperCase(),LG.indexOf(T)):homeK(),B=t?NAME2:NAMES,q0=T[1]+T[0][0]+'|',fix=(old,no,nm,q)=>{const x=kit(K,no,nm,q.sk);x.anisotropy=8;if(old)old.dispose();return x},up=n=>sur(n).toUpperCase();
   for(let i=0;i<10;i++){const q=pool[t][i],nm=L&&i in SLOT?up(L[SLOT[i]].n):B[i],k=q0+nm;nmOff[t][i]=nm;if(kitKey[t][i]!=k){kitKey[t][i]=k;kitTex[t][i]=fix(kitTex[t][i],NUM[i],nm,q)}
    if(i in DSLOT){const n=L?up(L[DSLOT[i]].n):B[(i+3)%10],k2=q0+n;nmDef[t][i]=n;if(kitKey[t]['d'+i]!=k2){kitKey[t]['d'+i]=k2;kitDef[t][i]=fix(kitDef[t][i],DNUM[i],n,q)}}}}
  for(const[m,t,k]of scene.crew||[])m.material.map=kitTex[t][k];kpos=-1}

@@ -14,7 +14,7 @@ function lobby(){if(window.WEBSITE)return webLobby();
  $('nk').oninput=()=>{save.nick=nick($('nk').value);store();hello()};$('bk').onclick=()=>{lobbyOff();title()};
  roomUp.then(r=>{if(!lob.on)return;if(!r){$('lbs').textContent='Live play is not available in this view. Open the game from its own page while signed in to Claude.';return}
   hello();lob.un=r.onPeers(drawLobby,()=>{if(lob.on)$('lbs').textContent='The live connection closed. Reload the page to try again.'});lob.tm=setInterval(drawLobby,1500);drawLobby()})}
-function hello(x={}){if(ROOM)ROOM.presence({nm:nick(save.nick)||'Coach',st:MP?1:lob.on?0:2,tm:HT,ch:null,ac:null,...x}).catch(()=>{})}
+function hello(x={}){if(ROOM&&!(SU&&SU.on))ROOM.presence({nm:nick(save.nick)||'Coach',st:MP?1:lob.on?0:2,tm:HT,ch:null,ac:null,...x}).catch(()=>{})}
 function lobbyOff(){lob.on=0;if(lob.un)lob.un();clearInterval(lob.tm);hello({st:2})}
 function drawLobby(){
  if(!lob.on||!ROOM||!$('lbl'))return;const P=ROOM.peers(),me=P.find(p=>p.sameTab),O=P.filter(p=>!p.sameTab&&p.kind=='viewer'&&p.presence&&p.presence.st===0);
@@ -31,8 +31,8 @@ const CODE_='BCDFGHJKMNPQRTVWXZ23456789',code_=t=>String(t||'').toUpperCase().sp
 // Two lines run side by side. The server line always works. The direct line goes straight from phone to phone and drops
 // late updates instead of queueing them, so it is used for play whenever the two networks allow it.
 // Every message is the sender's whole state with a number on it, so the newest one wins whichever line it came by.
-function wsRoom(code,how,cb){
- const id=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>(b%36).toString(36)).join(''),me={},L=new Set();let ws=null,them=null,open=0,dead=0,tm=0,last='',at=0,t0=0;
+function wsRoom(code,how,cb,far){
+ const id=far?far.t:Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>(b%36).toString(36)).join(''),me={},L=new Set();let ws=null,them=null,open=0,dead=0,tm=0,last='',at=0,t0=0;
  let pc=null,dc=null,gen=0,tries=0,seq=0,rn=-1,ri='',rt=0,rat=0,rtt=0,wsS='',wsAt=0,key='',cut=0,cq=[];
  const now_=()=>performance.now(),direct=()=>!!dc&&dc.readyState=='open',say=()=>{for(const f of L)f[0]()},bye=()=>{if(pc){const p=pc;pc=dc=null;try{p.close()}catch(e){}}};
  const end=w=>{if(dead)return;dead=1;document.removeEventListener('visibilitychange',vis);clearInterval(hb);clearTimeout(tm);bye();for(const f of L)f[1]&&f[1](w);cb(w)};
@@ -41,7 +41,7 @@ function wsRoom(code,how,cb){
   const k=(me.gm&&me.gm.g?me.gm.g.v:'')+JSON.stringify([me.su,me.rx]),m=`{"n":${++seq},"i":"${id.slice(0,6)}","t":${Math.round(n)},"e":[${Math.round(rt)},${rat?Math.round(n-rat):-1}],"d":${s}}`,d=direct();
   if(d&&(!same||force||n-at>=900)&&dc.bufferedAmount<9000)try{dc.send(m)}catch(e){}
   if(up_()&&(force||!d||k!=key||s!=wsS&&n-wsAt>240)&&(force||ws.bufferedAmount<3000)){ws.send(m);wsS=s;wsAt=n;key=k}last=s;at=n};
- const got=t=>{let m;try{m=JSON.parse(t)}catch(x){return}if(!m||typeof m!='object')return;if(m.$)return signal(m.$);if(typeof m.n!='number'||!m.d||typeof m.d!='object')return;if(m.i!==ri){ri=m.i;rn=-1}if(m.n<=rn)return;rn=m.n;const n=now_();rt=num(m.t);rat=n;
+ const got=t=>{let m;try{m=JSON.parse(t)}catch(x){return}if(!m||typeof m!='object')return;if(m.$e)return far&&far.end(m.$e);if(m.$)return far?0:signal(m.$);if(typeof m.n!='number'||!m.d||typeof m.d!='object')return;if(m.i!==ri){ri=m.i;rn=-1}if(m.n<=rn)return;rn=m.n;const n=now_();rt=num(m.t);rat=n;
   if(Array.isArray(m.e)&&m.e[1]>=0){const r=n-num(m.e[0])-num(m.e[1]);if(r>=0&&r<3000)rtt=rtt?rtt+(r-rtt)*(r<rtt?.2:.06):r}them={peer:'them',sameTab:false,kind:'viewer',presence:m.d,updatedAt:n};say()};
  const sig=o=>{if(up_())ws.send(JSON.stringify({$:o}))};
  // setting up the direct line; the person who made the game calls, the other answers
@@ -53,14 +53,14 @@ function wsRoom(code,how,cb){
  const signal=async s=>{try{if(typeof s.o=='string'){const p=line(num(s.g));if(!p)return;await p.setRemoteDescription({type:'offer',sdp:s.o});await p.setLocalDescription(await p.createAnswer());if(p==pc){sig({g:gen,a:p.localDescription.sdp});for(const c of cq.splice(0))await p.addIceCandidate(c)}}
    else if(s.g!==gen||!pc)return;else if(typeof s.a=='string'){const p=pc;await p.setRemoteDescription({type:'answer',sdp:s.a});for(const c of cq.splice(0))await p.addIceCandidate(c)}
    else if(s.c){if(pc.remoteDescription)await pc.addIceCandidate(s.c);else cq.push(s.c)}}catch(e){}};
- const link=h=>{const w=ws=new WebSocket(`${location.protocol=='https:'?'wss':'ws'}://${location.host}/room/${code}?t=${id}&h=${h}`);
+ const link=h=>{const w=ws=new WebSocket(`${location.protocol=='https:'?'wss':'ws'}://${location.host}/${far?'match':'room'}/${code}?t=${id}&h=${h}`);
   w.onopen=()=>{if(w!=ws)return;t0=0;push(1);if(!open){open=1;setTimeout(()=>{if(!dead&&w==ws&&w.readyState==1)cb('open')},0)}};
   w.onmessage=e=>{if(w!=ws)return;if(e.data=='hi'){cut=0;push(1);tries=0;call_();return}if(e.data=='by'){cut=1;if(!direct()){them=null;say()}return}got(e.data)};
   w.onclose=e=>{if(w!=ws||dead)return;if(e.code==4003||e.code==4004)return end(e.code==4003?'full':'nobody');const n=now_();if(!t0)t0=n;if(n-t0>(open?22000:6000)&&!direct())return end('lost');setTimeout(()=>{if(!dead)link(open?'back':h)},open?700:1500)}};
  const hb=setInterval(()=>{push();if(cut&&them&&now_()-rat>2500){bye();them=null;say()}},250);
  // phones cut the line while another app is open, so dial again on the way back
  let hid=0;const vis=()=>{if(document.hidden)hid=Date.now();else if(hid&&!dead&&open&&Date.now()-hid>2500){hid=0;t0=0;const o=ws;link('back');try{o.close()}catch(e){}}};document.addEventListener('visibilitychange',vis);link(how);
- const R={code,net:()=>({ms:rtt/2,direct:direct()}),presence:async x=>{for(const k in x)x[k]===null?delete me[k]:me[k]=x[k];const w=(direct()?14:28)-(now_()-at);if(w<=0){clearTimeout(tm);push()}else if(!tm)tm=setTimeout(push,w)},
+ const R={code,raw:o=>{if(up_())ws.send(JSON.stringify(o))},net:()=>({ms:rtt/2,direct:direct()}),presence:async x=>{for(const k in x)x[k]===null?delete me[k]:me[k]=x[k];const w=(direct()?14:28)-(now_()-at);if(w<=0){clearTimeout(tm);push()}else if(!tm)tm=setTimeout(push,w)},
   peers:()=>[{peer:'me',sameTab:true,kind:'viewer',presence:me,updatedAt:now_()},...(them?[them]:[])],
   onPeers:(f,g)=>{const q=[f,g];L.add(q);return()=>L.delete(q)},join:async()=>R,leave:async()=>{if(dead)return;dead=1;document.removeEventListener('visibilitychange',vis);clearInterval(hb);clearTimeout(tm);if(ROOM==R)ROOM=null;bye();try{ws.close(4000)}catch(e){}}};
  return R}
@@ -78,6 +78,49 @@ function webHost(k){const code=Array.from(crypto.getRandomValues(new Uint8Array(
  hello();webWait(R,1)}
 function webJoin(code,till,again){sheet(`<h2>Joining</h2><p>${again?'Your friend stepped away from the game page. This starts as soon as they are back.':'Finding your friend.'}</p>`+'<button class="btn b" id="bk">Cancel</button><i id="jw" hidden></i>');$('sheet').className='hub';$('bk').onclick=()=>{audio();webLobby()};
  const R=ROOM=wsRoom(code,'join',w=>{if(ROOM!=R||!lob.on||w=='open')return;ROOM=null;if(w=='nobody'&&Date.now()<till){webJoin.t=setTimeout(()=>{if(lob.on&&!ROOM&&$('jw'))webJoin(code,till,1)},2000);return}webLobby('',LOST[w])});hello();webWait(R,0)}
+// ---- online draft: ranked games against whoever else is waiting ----
+let OL=null;const TIERS=[[1350,'Legend','#ffd21a'],[1200,'All Star','#c9a3ff'],[1100,'Pro','#6fc3ff'],[1000,'Starter','#7fe0a0'],[0,'Rookie','#cbd3e0']],tier=r=>TIERS.find(t=>r>=t[0]);
+const olKey=()=>{if(!/^[a-f0-9]{32}$/.test(save.ok||'')){save.ok=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');store()}return save.ok};
+function olDial(){if(!OL)return;const o=OL,w=o.ws=new WebSocket(`${location.protocol=='https:'?'wss':'ws'}://${location.host}/online`);
+ w.onopen=()=>{if(OL!=o||w!=o.ws)return;o.up=1;o.bad=0;w.send(JSON.stringify({k:olKey()}));if(o.find)w.send('{"a":"find"}');olDraw()};
+ w.onmessage=e=>{if(OL!=o||w!=o.ws)return;let m;try{m=JSON.parse(e.data)}catch(x){return}if(m.me)o.me=m.me;if(typeof m.on=='number')o.on=m.on;if(Array.isArray(m.top))o.top=m.top;if(m.m)return olMatch(m.m);olDraw()};
+ w.onclose=()=>{if(OL!=o||w!=o.ws)return;o.up=0;o.bad=(o.bad||0)+1;olDraw();o.rt=setTimeout(olDial,Math.min(8000,1200*o.bad))}}
+const olSay=a=>{if(OL&&OL.up&&OL.ws.readyState==1)OL.ws.send(JSON.stringify({a}))};
+function olStop(){if(!OL)return;const o=OL;OL=null;clearTimeout(o.rt);clearInterval(o.iv);try{o.ws.close(1000)}catch(e){}}
+function online(find){if(!OL){OL={up:0,on:0,me:null,top:[],find:0,key:''};olDial();OL.iv=setInterval(olDraw,1000)}else olSay('top');OL.show=1;OL.key='';home=true;if(find)olFind();else olDraw()}
+function olFind(){OL.find=OL.find||performance.now();olSay('find');OL.key='';olDraw()}
+const badge=c=>{const t=c.w+c.l?tier(c.r):[0,'Unranked','#cbd3e0'];return`<b style="color:${t[2]}">${t[1]}</b>`},rcd=c=>`${c.w} ${c.w==1?'win':'wins'}, ${c.l} ${c.l==1?'loss':'losses'}`;
+function olDraw(){const o=OL;if(!o||!o.show||!home)return;const s=o.find?Math.floor((performance.now()-o.find)/1000):0,tx=$('olt');if(tx&&o.find)tx.textContent=mmss(s);
+ const key=JSON.stringify([o.up,o.bad>2,o.me,o.on,o.top,!!o.find,s>7]);if(key==o.key&&$('olx'))return;o.key=key;const y=$('sheet').scrollTop,m=o.me,n=Math.max(0,o.on-1);
+ let h=`<h2>Online draft</h2>`;
+ if(!m)h+=`<p role="status">${o.bad>2?'Cannot reach the game server. Check your internet. Still trying.':'Connecting.'}</p>`;
+ else h+=`<div class="olc"><div>${badge(m)}<strong>${m.r}</strong><small>rating</small></div><div><b>${m.name}</b><small>${m.w+m.l?rcd(m):'No ranked games yet'}</small><small>${m.rank?'Ranked number '+m.rank:'Finish a game to get a rank'}</small></div></div>`+
+ (o.find?`<div class="olf" role="status"><i></i><span><b>Looking for a player</b><small>${n?`${n} ${n==1?'other person':'other people'} here now`:'Nobody else is here right now'}</small></span><em id="olt">${mmss(s)}</em></div>${s>7?'<button class="btn gold" id="olb">Play the computer while you wait</button>':''}<button class="btn b" id="ols">Stop looking</button>`:`<button class="btn gold" id="olg">Find a match</button><button class="btn b" id="oln">Give me a new name</button>`)+
+ `<h3>Rankings</h3>${o.top.length?`<ol class="olr">${o.top.map((p,i)=>`<li class="${p[0]==m.name?'me':''}"><i>${i+1}</i><b>${p[0]}</b><small style="color:${tier(p[1])[2]}">${tier(p[1])[1]}</small><span>${p[2]} and ${p[3]}</span><em>${p[1]}</em></li>`).join('')}</ol>`:'<p class="ls">Nobody is ranked yet. Win a match and you are number one.</p>'}<p class="ls">You draft, then play a full 5 minute game. Wins raise your rating, more if they are ranked above you. Leaving counts as a loss. Names are made up by the game, and there is no chat, only quick messages.</p>`;
+ sheet(h+'<button class="btn b" id="olx">Back</button>');$('sheet').className='hub';$('sheet').scrollTop=y;
+ const on=(i,f)=>{if($(i))$(i).onclick=()=>{audio();f()}};on('olx',()=>{olStop();title()});on('olg',()=>olFind());on('ols',()=>{o.find=0;olSay('stop');o.key='';olDraw()});on('oln',()=>olSay('name'));on('olb',()=>cpuDraft())}
+// a real opponent always wins over the computer: whatever is running stops and the ranked draft opens
+function olMatch(m){OL.find=0;OL.show=0;OL.me=m.me;if(SU){MP=null;vsOff();const R=SU.R;clearInterval(SU.iv);if(SU.un)SU.un();SU=null;try{R.leave()}catch(e){}}vsBack();title();lob.on=1;
+ sheet(`<h2>Opponent found</h2><div class="olc"><div>${badge(m.opp)}<strong>${m.opp.r}</strong><small>rating</small></div><div><b>${m.opp.name}</b><small>${m.opp.w+m.opp.l?rcd(m.opp):'First ranked game'}</small></div></div><p role="status">Opening the draft room.</p>`);$('sheet').className='hub';if(navigator.vibrate)try{navigator.vibrate(120)}catch(e){}
+ const on={me:m.me,opp:m.opp,id:m.id},t0=performance.now();let gone_=0;const R=ROOM=wsRoom(m.id,'back',()=>{},{t:m.t,end:e=>olEnd(on,e)});on.R=R;
+ R.presence({nm:m.me.name});const un=R.onPeers(()=>{const p=R.peers()[1];if(p&&!gone_&&performance.now()-t0>1500)go_()},()=>{});const go_=()=>{const p=R.peers()[1];if(gone_||!p)return;gone_=1;un();clearInterval(iv);startMP(p,m.id,m.f,on)};
+ const iv=setInterval(()=>{if(R.peers()[1]&&performance.now()-t0>1500)go_();else if(performance.now()-t0>30000&&!gone_){gone_=1;un();clearInterval(iv);R.leave();online(1)}},400);on.stop=()=>{gone_=1;un();clearInterval(iv)}}
+// the server has decided
+function olEnd(on,e){on.e=e;if(on.stop&&!(SU&&SU.on==on)){on.stop();on.R.leave();return online(1)}if(!SU||SU.on!=on)return;if(!SU.res)return olOver(e.void?'Match cancelled':e.win==1?SU.n+' left':'You lost the connection');olShow(on)}
+function olShow(on){const e=on.e,x=$('olz');if(!e||!x)return;if(e.void)x.innerHTML='<p>This one does not count. Your rating is the same.</p>';else{if(OL)OL.me=e.me;x.innerHTML=`<div class="olc"><div>${badge(e.me)}<strong>${e.me.r}</strong><small>rating</small></div><div><b class="${e.d<0?'dn_':'up_'}">${e.same?'No change':e.d>0?'Up '+e.d:e.d<0?'Down '+-e.d:'No change'}</b><small>${e.same?'You two have already played 4 ranked games today':rcd(e.me)}</small><small>Ranked number ${e.me.rank}</small></div></div>`}clearInterval(on.iv);on.R.leave()}
+function olOver(t,sc,bx=''){const on=SU.on;MP=null;vsOff();vsBack();SU.play=0;SU.res=1;home=true;show({});tip('');call('');low();$('bug').hidden=true;$('joy').hidden=true;
+ sheet(`<h2>${t}</h2>${sc?`<p>Final score <b>${Math.max(...sc)} to ${Math.min(...sc)}</b>.</p>${bx}`:''}<div id="olz" role="status"><p>Checking the result with the server.</p></div><button class="btn gold" id="olq">Find another match</button><button class="btn b" id="hm">Back to rankings</button>`);
+ if(sc){const r=()=>on.R.raw({$r:sc});r();on.iv=setInterval(r,2000)}setTimeout(()=>{clearInterval(on.iv);if(!on.e&&$('olz')){$('olz').innerHTML='<p>The server did not answer. Your rating will update if both phones reported the score.</p>';on.R.leave()}},50000);
+ const go=f=>()=>{audio();clearInterval(on.iv);if(on.e||!sc)suStop();else{clearInterval(SU.iv);if(SU.un)SU.un();SU=null;setTimeout(()=>on.R.leave(),25000)}online(f)};$('olq').onclick=go(1);$('hm').onclick=go(0);if(on.e)olShow(on)}
+
+// ---- the same draft against the computer, for practice while the line is empty ----
+function cpuDraft(){OL.show=0;const them={nm:'Computer',su:{e:2,g:0,md:'',m:'draft',tm:(HT+3+(Math.random()*28|0))%32,ok:1,pk:[],fs:null}},R={presence:async()=>{},peers:()=>[{peer:'me',presence:{}},{peer:'cpu',presence:them,updatedAt:performance.now()}],onPeers:()=>()=>{},join:async()=>R,leave:async()=>{}};
+ const id='cpu'+Math.random().toString(36).slice(2,9);ROOM=R;startMP({peer:'cpu',presence:them},id,Math.random()<.5,{cpu:them,me:{name:'You'},opp:{name:'Computer'}})}
+function cpuPick(D,n){if(D.k>=14||D.me||n-SU.at<1300+D.k*37%900)return;const P=draftPool(SU.id+SU.g),have=new Set(D.T[1].map(i=>P[i].s)),L=P.map((p,i)=>i).filter(i=>!D.used[i]&&!have.has(P[i].s)).sort((a,b)=>P[b].o-P[a].o);SU.on.cpu.su.pk.push(L[Math.random()<.72?0:Math.min(1+(Math.random()*2|0),L.length-1)])}
+function cpuGo(q){const T=suTeams(q),R=rosters(q),lead_=leadMe();SU.play=1;HT0=HT;if(HT!=T[0]){HT=T[0];rebrand()}MODE='vd';VEN=-1;LDIF=-1;home=false;newGame(6,vsUps(R[0]),{poss:lead_?0:1,ko:1,foe:LG[T[1]],op:T[1],oup:vsUps(R[1]),vr:R});opened();presnap()}
+function vdLeave(){if(SU)suStop();vsBack();if(OL){online();if(OL.find)olSay('find')}else title()}
+function vdFinish(){const w=G.sc[0]>G.sc[1],sc=G.sc;home=true;show({});tip('');call('');low();$('bug').hidden=true;SU.play=0;SU.res=1;sheet(`<h2>${w?'You beat the computer':'The computer wins'}</h2><p>Final score <b>${Math.max(...sc)} to ${Math.min(...sc)}</b>. Practice games do not change your rating.</p><button class="btn gold" id="ag">${OL&&OL.find?'Keep looking for a player':'Find a match'}</button><button class="btn b" id="cq">Draft against the computer again</button><button class="btn b" id="hm">Home</button>`);
+ $('ag').onclick=()=>{audio();suStop();vsBack();online(1)};$('cq').onclick=()=>{audio();suStop();vsBack();if(!OL)online(1);cpuDraft()};$('hm').onclick=()=>{audio();suStop();vsBack();olStop();title()}}
 // opened from an invite link
 function invited(){if(!window.WEBSITE)return;const c=code_(new URLSearchParams(location.search).get('join'));if(c.length!=5)return;history.replaceState(null,'','/');webLobby(c)}
 
@@ -95,16 +138,16 @@ const SKILL={0:[['Deadeye','Passes land closer to the target',{arm:.5}],['Field 
 function vsUps(R){const u=vsBase(R);for(const p of R)if(p&&p.k!==undefined)for(const[a,v]of Object.entries(SKILL[p.s][p.k][2]))u[a]+=v;return u}
 function vsBase(R){const o=s=>R[s].o-3.5;return{arm:o(0)*.5,focus:0,legs:(o(1)+o(2)*2)*.3,hands:o(2)*.7,juke:R[1].o>=4.5?1:0,line:o(5)*.8,rush:o(6)*.8+o(7)*.2,cover:(o(8)*.75+o(7)*.25)*.9}}
 const arr_=(a,m)=>Array.isArray(a)?a.filter(v=>Number.isInteger(v)&&v>=0&&v<m).slice(0,7):[];
-async function startMP(p,id,first){
- lob.on=0;if(lob.un)lob.un();lob.un=null;clearInterval(lob.tm);const n=nick(p.presence.nm)||'Coach';home=true;
+async function startMP(p,id,first,on){
+ lob.on=0;if(lob.un)lob.un();lob.un=null;clearInterval(lob.tm);const n=on?on.opp.name:nick(p.presence.nm)||'Coach';home=true;
  sheet(`<h2>Joining ${n}</h2><p>One moment.</p>`);$('sheet').className='hub';let R;
  try{R=await ROOM.join('g-'+id)}catch(e){sheet('<h2>Could not connect</h2><p>The live game would not open. Both of you go back and try again.</p><button class="btn" id="bk">Back</button>');$('bk').onclick=()=>lobby();return}
- SU={R,opp:p.peer,n,id,first,g:0,md:'',cur:'',tm:HT,ok:0,pk:[],fs:null,at:performance.now(),seen:performance.now(),play:0,res:0,key:'',ser:[0,0],flt:'best',sel:-1,qd:-1};hello({st:1});
+ SU={R,opp:p.peer,n,id,first,g:0,md:'',cur:'',tm:HT,ok:0,pk:[],fs:null,at:performance.now(),seen:performance.now(),play:0,res:0,key:'',ser:[0,0],flt:'best',sel:-1,qd:-1,on:on||null};if(on&&on.cpu)SU.cpu=1;hello({st:1});
  SU.un=R.onPeers(()=>suDraw(),()=>{if(MP&&MP.R==R)gone('The connection closed');else suEnd('The connection closed.')});SU.iv=setInterval(suTick,400);suPub();suDraw()}
-function suPub(){if(SU)SU.R.presence({gm:null,in:null,bx:null,nm:nick(save.nick)||'Coach',su:{e:2,g:SU.g,md:SU.first?SU.md:'',m:SU.cur,tm:SU.tm,ok:SU.ok,pk:SU.pk,fs:SU.fs}}).catch(()=>{})}
-function suPeer(){const p=SU.R.peers().find(p=>p.peer==SU.opp);if(!p||!p.presence)return null;const q=p.presence,s=q.su;if(nick(q.nm))SU.n=nick(q.nm);return!s||typeof s!='object'?{}:{g:num(s.g,-1),md:VSM[s.md]?s.md:'',m:s.m,tm:LG[s.tm]?s.tm:0,ok:s.ok==1,pk:arr_(s.pk,28),fs:s.fs}}
+function suPub(){if(SU)SU.R.presence({gm:null,in:null,bx:null,nm:SU.on?SU.on.me.name:nick(save.nick)||'Coach',su:{e:2,g:SU.g,md:SU.first?SU.md:'',m:SU.cur,tm:SU.tm,ok:SU.ok,pk:SU.pk,fs:SU.fs}}).catch(()=>{})}
+function suPeer(){const p=SU.R.peers().find(p=>p.peer==SU.opp);if(!p||!p.presence)return null;const q=p.presence,s=q.su;if(!SU.on&&nick(q.nm))SU.n=nick(q.nm);return!s||typeof s!='object'?{}:{g:num(s.g,-1),md:VSM[s.md]?s.md:'',m:s.m,tm:LG[s.tm]?s.tm:0,ok:s.ok==1,pk:arr_(s.pk,28),fs:s.fs}}
 function suStop(){if(!SU)return;clearInterval(SU.iv);if(SU.un)SU.un();const R=SU.R;SU=null;try{R.leave()}catch(e){}hello({st:2})}
-function suEnd(msg){if(!SU||SU.play)return;const n=SU.n;suStop();vsBack();home=true;if(window.WEBSITE)return webLobby('',msg);sheet(`<h2>Room closed</h2><p>${msg}</p><button class="btn" id="bk">Find another game</button><button class="btn b" id="hm">Home</button>`);$('sheet').className='hub';$('bk').onclick=()=>{title();lobby()};$('hm').onclick=title}
+function suEnd(msg){if(!SU||SU.play)return;if(SU.on)return SU.cpu?0:olOver(SU.n+' left');const n=SU.n;suStop();vsBack();home=true;if(window.WEBSITE)return webLobby('',msg);sheet(`<h2>Room closed</h2><p>${msg}</p><button class="btn" id="bk">Find another game</button><button class="btn b" id="hm">Home</button>`);$('sheet').className='hub';$('bk').onclick=()=>{title();lobby()};$('hm').onclick=title}
 function vsBack(){if(HT0>=0){const h=HT0;HT0=-1;if(HT!=h){HT=h;rebrand()}}}
 const leadMe=()=>!!SU.first==(SU.g%2==0);
 // whose turn it is follows from the two pick lists alone, so both phones always agree
@@ -113,7 +156,7 @@ const rosOf=(v,P,r)=>{const R=[];for(const i of v)R[P[i].s]=P[i];return r?fill_(
 function rosters(q){if(SU.cur!='draft'){const t=suTeams(q);return t.map(teamRos)}const P=draftPool(SU.id+SU.g),D=draftNow(q),a=leadMe()?0:1;return[0,1].map(w=>rosOf(D.T[w],P,seed_('fill'+SU.id+SU.g+(w?1-a:a))))}
 function suTeams(q){if(SU.cur=='draft'&&SU.tm==q.tm){const o=(SU.tm+7+(seed_('kit'+SU.id)()*18|0))%32;return SU.first?[SU.tm,o]:[o,q.tm]}if(SU.cur!='quick')return[SU.tm,q.tm];const r=seed_('quick'+SU.id+SU.g),a=r()*32|0,b=(a+1+(r()*31|0))%32;return leadMe()?[a,b]:[b,a]}
 function suTick(){if(!SU)return;const n=performance.now(),q=suPeer();if(q)SU.seen=n;if(SU.play)return;if(n-SU.seen>14000)return SU.res?suDraw():suEnd(SU.n+' left.');
- if(q&&SU.cur=='draft'&&q.m=='draft'&&q.g==SU.g&&!SU.res){const D=draftNow(q),left=Math.ceil((D.k?20:30)-(n-SU.at)/1000);if($('tmr'))$('tmr').textContent=D.k<14?Math.max(0,left):'';const bar=$('tbr');if(bar)bar.style.transform=`scaleX(${clamp(left/(D.k?20:30),0,1)})`;if($('tmr'))$('tmr').className='tmr'+(left<=5?' low':'');if(D.me&&left<=0)suPick(best_(D))}suDraw()}
+ if(q&&SU.cur=='draft'&&q.m=='draft'&&q.g==SU.g&&!SU.res){const D=draftNow(q),left=Math.ceil((D.k?20:30)-(n-SU.at)/1000);if($('tmr'))$('tmr').textContent=D.k<14?Math.max(0,left):'';const bar=$('tbr');if(bar)bar.style.transform=`scaleX(${clamp(left/(D.k?20:30),0,1)})`;if($('tmr'))$('tmr').className='tmr'+(left<=5?' low':'');if(D.me&&left<=0)suPick(best_(D));if(SU.cpu)cpuPick(D,n);if(SU.on&&!SU.cpu&&D.k==14&&!SU.ok&&n-SU.at>15000){SU.ok=1;suPub()}}suDraw()}
 function best_(D){const P=draftPool(SU.id+SU.g),have=new Set(D.T[0].map(i=>P[i].s));let b=-1;P.forEach((p,i)=>{if(!D.used[i]&&!have.has(p.s)&&(b<0||p.o>P[b].o))b=i});return b}
 function suPick(i){const q=suPeer();if(!q||q.g!=SU.g)return;const P=draftPool(SU.id+SU.g),D=draftNow(q);if(!D.me||D.used[i]||!P[i]||D.T[0].some(j=>P[j].s==P[i].s))return;SU.pk.push(i);SU.sel=-1;SU.qd=-1;suPub();suDraw()}
 // ---- the draft room ----
@@ -137,9 +180,9 @@ function vsBox(){const a=myBox(),b=Array.isArray(MP.bx)?MP.bx.map(v=>num(v)):[0,
 function suMode(m){SU.cur=m;SU.ok=m=='quick'?1:0;SU.pk=[];SU.at=performance.now();suPub()}
 const units=R=>`<div class="un">${DP.map(s=>{const p=R[s];return`<span class="${!p?'no':p.o>=4.5?'hi':p.o<=2.5?'lo':''}"><small>${POS[s][0]}</small><b>${p?rate(p.o):'-'}</b></span>`}).join('')}</div>`;
 const sideCard=(t,l,s,R)=>`<div class="vc" style="--c:${LG[t][1]};--c2:${LG[t][3]}"><svg viewBox="0 0 40 40" aria-hidden="true">${crest(t)}</svg><div><small>${l}</small><b>${LG[t][0]}</b><small>${s}</small></div>${units(R)}</div>`;
-function suDraw(){if(!SU||SU.play)return;const q=suPeer(),n=performance.now();
+function suDraw(){if(!SU||SU.play||SU.on&&SU.res)return;const q=suPeer(),n=performance.now();
  if(SU.res){const e=$('rst');if(e)e.textContent=!q&&n-SU.seen>3000?SU.n+' left.':q&&q.g>SU.g?SU.n+' wants a rematch.':'';if($('rm'))$('rm').disabled=!q&&n-SU.seen>3000;return}
- const here=q&&q.g==SU.g;if(here){const m=SU.first?SU.md:q.md;if(m!=SU.cur){suMode(m);SU.key=''}}
+ const here=q&&q.g==SU.g;if(here){const m=SU.on?'draft':SU.first?SU.md:q.md;if(m!=SU.cur){suMode(m);SU.key=''}}
  const sync=here&&q.m==SU.cur&&SU.cur,D=sync&&SU.cur=='draft'?draftNow(q):null;if(D&&D.k!=SU.dk){const was=SU.dk;SU.dk=D.k;SU.at=n;if(D.k>0&&was>=0&&D.k>was)drafted(D,q);if(D.me&&SU.qd>=0&&!D.used[SU.qd]){const i=SU.qd;SU.qd=-1;SU.at=n;setTimeout(()=>{if(SU&&!SU.play)suPick(i)},500)}}
  if(sync&&SU.ok&&q.ok&&(!D||D.k==14))return suGo(q);
  const slow=!q||q.g===undefined?n-SU.at>9000:0,key=JSON.stringify([here,q&&[q.g,q.m,q.tm,q.ok,q.pk],SU.cur,SU.tm,SU.ok,SU.pk,slow,SU.n,SU.flt,SU.sel,SU.qd]);if(key==SU.key&&$('suX'))return;SU.key=key;
@@ -149,14 +192,14 @@ function suDraw(){if(!SU||SU.play)return;const q=suPeer(),n=performance.now();
  else if(SU.cur=='quick')h=`<h2>Quick game</h2><p>Starting.</p>`+back;
  else if(SU.cur=='teams')h=`<h2>Pick your team</h2><div class="stk">${sideCard(SU.tm,'You',SU.ok?'Ready':'Tap Ready when you are set',teamRos(SU.tm))}${sideCard(q.tm,N,q.ok?'Ready':'Still choosing',teamRos(q.tm))}<button class="btn gold" id="rdy">${SU.ok?`Waiting for ${N}. Tap to change`:'Ready'}</button></div><p class="ls">Every team is equally strong overall. Gold is its star, red is its weak spot.</p><div class="tg">${LG.map((T,i)=>`<button data-vt="${i}" aria-pressed="${i==SU.tm}" style="background:${T[1]}" ${SU.ok?'disabled':''}><svg viewBox="0 0 40 40" aria-hidden="true">${crest(i)}</svg><span>${T[2]}<b>${T[0]}</b></span></button>`).join('')}</div>${SU.first?'<button class="btn b" id="cm">Change mode</button>':''}`+back;
  else h=draftUI(D,q,N)+back;
- sheet(h);$('sheet').className='hub';$('sheet').scrollTop=keep?y:0;$('suX').onclick=()=>{audio();suStop();title()};
+ sheet(h);$('sheet').className='hub';$('sheet').scrollTop=keep?y:0;$('suX').onclick=()=>{audio();if(!SU.on){suStop();return title()}if(!SU.cpu&&!SU.xx){SU.xx=1;$('suX').textContent='Leave? This counts as a loss';return}suStop();vsBack();online()};
  const on_=(s,f)=>document.querySelectorAll('#sheet '+s).forEach(b=>b.onclick=()=>{audio();f(b)});
  on_('[data-md]',b=>{SU.md=b.dataset.md;suMode(SU.md);SU.key='';suDraw()});on_('[data-vt]',b=>{SU.tm=+b.dataset.vt;suPub();suDraw()});on_('[data-dp]',b=>suPick(+b.dataset.dp));on_('[data-sl]',b=>{SU.sel=+b.dataset.sl;suDraw()});on_('[data-qd]',b=>{const i=+b.dataset.qd;SU.qd=SU.qd==i?-1:i;SU.sel=i;suDraw()});on_('[data-ft]',b=>{SU.flt=b.dataset.ft=='best'?'best':+b.dataset.ft;$('sheet').scrollTop=0;suDraw()});
  if($('rdy'))$('rdy').onclick=()=>{audio();if(SU.cur=='draft'&&SU.ok)return;SU.ok=SU.ok?0:1;suPub();suDraw()};if($('cm'))$('cm').onclick=()=>{audio();SU.md='';suMode('');SU.key='';suDraw()}}
-function suGo(q){const T=suTeams(q),R=rosters(q),h=[...SU.id+SU.g].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7),lead_=leadMe();SU.play=1;SU.res=0;
+function suGo(q){if(SU.cpu)return cpuGo(q);const T=suTeams(q),R=rosters(q),h=[...(SU.id+SU.g)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7),lead_=leadMe();SU.play=1;SU.res=0;
  MP={R:SU.R,opp:SU.opp,n:SU.n,id:SU.id,ros:R,in:{a:0,w:0,cov:'c3',g:'',rdy:0,j:0},sa:0,sw:0,ring:[],ri:0,last:0,seen:performance.now(),tx:0,hu:-9,off:1e15,lat:.04,sn:0};SU.R.presence({rx:[0,0]}).catch(()=>{});sayUI();$('emo').hidden=false;
  HT0=HT;if(HT!=T[0]){HT=T[0];rebrand()}MODE='';VEN=-1;home=false;newGame(6,vsUps(R[0]),{clock:300,wind:h%19-9,poss:lead_?0:1,ko:1,v:1,foe:LG[T[1]],op:T[1],oup:vsUps(R[1])});G.wx=(h>>>5)%7;opened();send(1);presnap();{const e=$('vsm');e.innerHTML=`<div>${sideCard(T[0],'You',R[0][0].n,R[0])}<b>vs</b>${sideCard(T[1],SU.n,R[1][0].n,R[1])}</div>`;e.hidden=false;e.style.animation='none';void e.offsetWidth;e.style.animation='';setTimeout(()=>{e.hidden=true},3000)}}
-function gone(w){if(!MP||MP.over)return;MP.over=1;const n=MP.n;closeMP();vsBack();home=true;show({});tip('');call('');low();$('bug').hidden=true;$('joy').hidden=true;sheet(`<h2>Game stopped</h2><p>${w}. ${n} is no longer in this game.</p><button class="btn" id="bk">Find another game</button><button class="btn b" id="hm">Home</button>`);$('bk').onclick=()=>{title();lobby()};$('hm').onclick=title}
+function gone(w){if(!MP||MP.over)return;MP.over=1;if(SU&&SU.on)return olOver(SU.n+' left');const n=MP.n;closeMP();vsBack();home=true;show({});tip('');call('');low();$('bug').hidden=true;$('joy').hidden=true;sheet(`<h2>Game stopped</h2><p>${w}. ${n} is no longer in this game.</p><button class="btn" id="bk">Find another game</button><button class="btn b" id="hm">Home</button>`);$('bk').onclick=()=>{title();lobby()};$('hm').onclick=title}
 function closeMP(){MP=null;vsOff();suStop()}
 
 // ---- sending ----
@@ -225,5 +268,5 @@ function apply(m,dt){
   const far=hyp(p.nx-p.x,p.ny-p.y)>(mine?7:5),e=far?1:1-Math.exp(-(mine?.5:12)*dt);if(!mine){p.x+=p.vx*dt;p.y+=p.vy*dt}p.x+=(p.nx-p.x)*e;p.y+=(p.ny-p.y)*e}
  if(Array.isArray(m.ev))for(const e of m.ev)if(num(e.i)>MP.last){MP.last=e.i;if(typeof e.e=='string'){const o={...e};if('p'in o)o.p=S.all[o.p]||null;ev.push(o)}}
 }
-function mpFinish(){const w=G.sc[0]>G.sc[1],n=MP.n,bx=vsBox();MP.over=1;send(1);MP=null;vsOff();SU.ser[w?0:1]++;vsBack();SU.play=0;SU.res=1;SU.seen=performance.now();SU.fs=G.sc.slice();home=true;show({});tip('');call('');low();$('bug').hidden=true;$('joy').hidden=true;save.vs=save.vs||[0,0];save.vs[w?0:1]++;store();
+function mpFinish(){const w=G.sc[0]>G.sc[1],n=MP.n,bx=vsBox();MP.over=1;send(1);MP=null;vsOff();SU.ser[w?0:1]++;vsBack();SU.play=0;SU.res=1;SU.seen=performance.now();SU.fs=G.sc.slice();if(SU.on)return olOver(w?'You beat '+n:G.sc[0]==G.sc[1]?'Tie game':n+' wins',G.sc.slice(),bx);home=true;show({});tip('');call('');low();$('bug').hidden=true;$('joy').hidden=true;save.vs=save.vs||[0,0];save.vs[w?0:1]++;store();
  sheet(`<h2>${w?'You beat '+n:n+' wins'}</h2><p>Final score <b>${Math.max(...G.sc)} to ${Math.min(...G.sc)}</b>. ${SU.ser[0]+SU.ser[1]>1?SU.ser[0]==SU.ser[1]?`The series is tied ${SU.ser[0]} to ${SU.ser[1]}.`:`${SU.ser[0]>SU.ser[1]?'You lead':n+' leads'} the series ${Math.max(...SU.ser)} to ${Math.min(...SU.ser)}.`:`You are ${save.vs[0]} and ${save.vs[1]} against friends.`}</p>${bx}<p id="rst" role="status"></p><button class="btn gold" id="rm">Rematch</button><button class="btn b" id="hm">Leave</button>`);$('hm').onclick=()=>{audio();suStop();title()};const t1=performance.now();$('rm').onclick=()=>{if(!SU||performance.now()-t1<900)return;audio();Object.assign(SU,{g:SU.g+1,res:0,md:'',cur:'',ok:0,pk:[],dk:-1,flt:'best',sel:-1,qd:-1,at:performance.now(),key:''});suPub();suDraw()}}

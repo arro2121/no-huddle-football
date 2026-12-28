@@ -253,7 +253,7 @@ function step_(dt){
   if(S.ph=='hand'){if(S.t>.55&&(d.role=='lb'||S.call=='stuff'))go(d,S.wr[1].x+S.play.run*.4,L+1.5,d.spd*(G.poss?.4:.7),dt);else if(d.m!==undefined)go(d,S.wr[d.m].x,Math.max(d.y,L+3),3,dt);continue}
   if(S.ph=='air'){d.re-=dt;if(d.re<0){const r=hyp(b.tx-d.x,b.ty-d.y);if(r<d.spd*(b.T-b.t)+5){go(d,b.tx,b.ty+.5,d.spd*1.03,dt,22);continue}}}
   if(d.m!==undefined){const w=S.wr[d.m];if(S.call=='press'&&S.t<.9&&hyp(w.x-d.x,w.y-d.y)<1.7&&!w.jd){w.jam=.45;w.jd=1}
-   (d.q=d.q||[]).push([w.x,w.y,w.vx,w.vy]);const n=Math.round(S.lag/dt);while(d.q.length>n+1)d.q.shift();const g=d.q[0];
+   (d.q=d.q||[]).push([w.x,w.y,w.vx,w.vy]);const n=Math.round(Math.max(.03,S.lag)/dt);while(d.q.length>n+1)d.q.shift();const g=d.q[0];
    if(d.y-g[1]>1.6&&S.t<2.2)go(d,g[0]*.96,g[1]+3,Math.max(2,g[3]*.93),dt,19);else go(d,g[0]+g[2]*.2,g[1]+g[3]*.25+.6,d.spd,dt,19)}
   else if(d.z){const[zx,zy,zr]=d.z;let tx=zx,ty=zy,bd=zr;for(const w of S.wr){const r=hyp(w.x-zx,(w.y-zy)*(d.deep&&w.y>zy?.15:1));if(r<bd){bd=r;tx=lerp(zx,w.x,.72);ty=d.deep?Math.max(zy-2,w.y+2.2):lerp(zy,w.y,.6)}}go(d,tx,Math.min(ty,108),d.spd*(d.deep?1:.86),dt,17)}
  }
