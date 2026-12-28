@@ -606,7 +606,14 @@ function camera(dt){
 let shN=false;const INTRO=2.6;let intro=0;
 function render(dt){const H0=home;if(intro>0)home=true;render_(dt);home=H0}
 let SLO=1;// how slowly the picture moves while a perfect ball comes down
-function render_(dt){const rdt=dt;if(SLO<1&&!STY)dt*=SLO;
+// if a number ever goes bad, repair it on the spot instead of letting it spread into the picture
+const okN=v=>v===v&&v<1e9&&v>-1e9;
+function heal(){let bad=0;S.all.forEach((p,i)=>{if(!(okN(p.x)&&okN(p.y)&&okN(p.vx)&&okN(p.vy))){bad=1;p.x=okN(p.nx)?p.nx:okN(p.x)?p.x:p.x0||(i%7-3)*2;p.y=okN(p.ny)?p.ny:okN(p.y)?p.y:G.los+(p.team?4:-4);p.vx=p.vy=0}if(!okN(p.h))p.h=p.team?PI:0;if(p.nx!==undefined&&!(okN(p.nx)&&okN(p.ny)))p.nx=p.ny=undefined});
+ const b=S.ball;if(b&&!(okN(b.x)&&okN(b.y)&&okN(b.z))){b.x=okN(b.tx)?b.tx:0;b.y=okN(b.ty)?b.ty:G.los;b.z=1;bad=1}
+ for(const t of pool)for(const q of t){const r=q.root.position,a=q.hip.quaternion;if(okN(r.x)&&okN(r.z)&&okN(q.hip.position.y)&&okN(a.w)&&okN(q.list[3].quaternion.w)&&okN(q.root.rotation.y))continue;bad=1;for(const k in q){const v=q[k];if(typeof v=='number'){if(!okN(v))q[k]=0}else if((Array.isArray(v)||ArrayBuffer.isView(v))&&typeof v[0]=='number')for(let j=0;j<v.length;j++)if(!okN(v[j]))v[j]=0}for(const n of q.list){n.quaternion.set(0,0,0,1);if(!okN(n.position.x+n.position.y+n.position.z))n.position.set(0,0,0)}r.set(0,0,0);q.root.rotation.set(0,0,0);q.act=null}
+ if(bad)snapRigs();if(!(okN(cp.x)&&okN(cp.y)&&okN(cp.z)&&okN(cp.tx)&&okN(cp.ty)&&okN(cp.tz))){for(const k in cp)if(typeof cp[k]=='number'&&!okN(cp[k]))cp[k]=0;for(const k in cv_)cv_[k]=0;cp.off=null;cp.last=null;cp.cut=1;bad=1}if(!okN(cam.fov)){cam.fov=cam.f0;cam.updateProjectionMatrix()}
+ if(fx){const u=fx.out.uniforms;if(!okN(u.rb.value))u.rb.value=0;if(!okN(fx.dw))fx.dw=0}if(bad)heal.n=(heal.n||0)+1}
+function render_(dt){const rdt=dt;if(!STY)heal();if(SLO<1&&!STY)dt*=SLO;
  if(STY)return storyRender(dt);visDraw(dt);
  sides_();
  crowdU.t.value=now;crowdU.c.value=lerp(crowdU.c.value,S.ph=='dead'&&S.res&&(S.res.type=='td'||S.res.type=='int'||S.res.type=='ret'||S.res.type=='sack'||S.res.big)?1:S.ko&&S.ph!='pre'&&S.ph!='dead'?.9:S.ph=='ret'||S.ph=='loose'?.85:S.ph=='run'?.4:S.tk>0?.6:.08,1-Math.exp(-3*dt));for(const l of scene.leds)l.offset.x=now*.02;

@@ -88,9 +88,9 @@ function spotOf(w){const q=S.qb;let p={x:w.x,y:w.y};for(let i=0;i<4;i++)p=lead(w
 // Every mode has the circle. It sits on the receiver you are aiming at; Vision above 90 in career also shows the best one and the way there
 const visFull=()=>MODE=='cr'&&!!G.cr&&!G.cr.def&&G.cr.vis>90,visN=()=>G.cr?G.cr.vis:clamp(93+up('arm')*1.2,91,97);
 // It takes a steady hand: stay on it until it fills, then let go before it fades
-function visLock(a,dt){S.lc=Math.max(0,(S.lc||0)-dt);const off=()=>{S.lock=0;S.lk=Math.max(0,(S.lk||0)-dt*3)};if(!visP||visP.k!='p'||!visW||visG<=.7||S.lc>0)return off();
- const p=spotOf(visW),n_=visN(),v=clamp((n_-91)/8,0,1),R=(n_<91?lerp(.38,.50,clamp((n_-50)/41,0,1)):lerp(.50,.72,v))*(MP?1.5:1);if(Math.abs(p.x)>HX-.3||p.y>109||hyp(a.x-p.x,a.y-p.y)>(S.lock?R*1.3:R))return off();
- if(!S.lock){S.lk=(S.lk||0)+dt/(lerp(.55,.42,v)*(MP?.7:1));if(S.lk<1)return;S.lk=1;S.lock=now;S.lw=lerp(.45,.60,v);try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
+function visLock(a,dt){S.lc=Math.max(0,(S.lc||0)-dt);const off=()=>{S.lock=0;S.lk=Math.max(0,(S.lk||0)-dt*3)};if(!visP||visP.k!='p'||!visW||visG<=.5||S.lc>0)return off();
+ const p=spotOf(visW),n_=visN(),v=clamp((n_-91)/8,0,1),R=(n_<91?lerp(.54,.68,clamp((n_-50)/41,0,1)):lerp(.68,.92,v))*(MP?1.5:1);if(Math.abs(p.x)>HX-.3||p.y>109||hyp(a.x-p.x,a.y-p.y)>(S.lock?R*1.3:R))return off();
+ if(!S.lock){S.lk=(S.lk||0)+dt/(lerp(.44,.34,v)*(MP?.75:1));if(S.lk<1)return;S.lk=1;S.lock=now;S.lw=lerp(.70,.85,v);try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
  S.lw-=dt;if(S.lw<=0){S.lc=1.2;S.lk=0;S.lock=0;return}a.x=p.x;a.y=p.y;a.w=visW;a.err=1}
 function throwGold(){const w=visW,p=spotOf(w);S.lock=0;throwTo({x:p.x,y:p.y},0);S.ball.w=w;S.gold=1;save.seen.pm=(save.seen.pm||0)+1;pop('Perfect throw')}
 // keep the landing spot clear for him
@@ -115,7 +115,7 @@ function visDraw(dt){const full=visFull(),on=!home&&!RP.on&&!G.poss&&!S.ko&&!gol
  if(!K||!visP){visA=Math.max(0,visA-dt*6);if(!K)visW=null}else visA=Math.min(1,visA+dt*4.5);
  if(visP&&K){const k=1-Math.exp(-dt*13),a0=K=='r'?R:{x:S.qb.x,y:S.qb.y+.6};visP.p.forEach((o,i)=>{const n=visP.n[i];o.x+=(n.x-o.x)*k;o.y+=(n.y-o.y)*k});const E=visP.p[8],dx=a0.x-visP.p[0].x,dy=a0.y-visP.p[0].y;for(let i=0;i<8;i++){const w=1-i/8,o=visP.p[i];o.x+=dx*w;o.y+=dy*w;o.x=lerp(o.x,lerp(a0.x,E.x,i/8),w*.6);o.y=lerp(o.y,lerp(a0.y,E.y,i/8),w*.6)}}
  const V_=visA>.01&&visP;visM.visible=!!V_&&full;visR_.visible=!!V_&&visP.k=='p';if(!V_)return;const P=visP.p,A=visM.geometry.attributes.position,rn=visP.k=='r',wd=rn?.62:.40;let len=0;for(let i=0;i<VN;i++){const a=P[Math.max(0,i-1)],b=P[Math.min(VN-1,i+1)],l=hyp(b.x-a.x,b.y-a.y)||1,nx=(b.y-a.y)/l*wd,ny=-(b.x-a.x)/l*wd;A.setXYZ(i*2,P[i].x-nx,.06,-(P[i].y-ny));A.setXYZ(i*2+1,P[i].x+nx,.06,-(P[i].y+ny));if(i)len+=hyp(P[i].x-P[i-1].x,P[i].y-P[i-1].y)}A.needsUpdate=true;
- if(!rn&&visW){const s=spotOf(visW),o=P[VN-1],dx=s.x-o.x,dy=s.y-o.y;visR_.position.x=s.x;for(let i=VN-8;i<VN;i++){const w=(i-VN+9)/8;P[i].x+=dx*w;P[i].y+=dy*w}}const c=rn?lc('#22e0ff'):S.lock?lc('#ffe14a'):visG>.7?lc('#3dff8a'):lc('#ffd21a');for(const m of[visM,visR_]){const u=m.material.uniforms;u.t.value=calm?0:now;u.a.value=visA;u.l.value=len;u.fl.value=S.lock?clamp(S.lw/lerp(.45,.60,clamp((visN()-91)/8,0,1)),0,1):S.lk||0;u.c.value.copy(c).multiplyScalar(S.lock?2.2+Math.sin(now*14)*.7:1.5+(S.lk||0)*1.2)}visR_.position.set(P[VN-1].x,.065,-P[VN-1].y)}
+ if(!rn&&visW){const s=spotOf(visW),o=P[VN-1],dx=s.x-o.x,dy=s.y-o.y;visR_.position.x=s.x;for(let i=VN-8;i<VN;i++){const w=(i-VN+9)/8;P[i].x+=dx*w;P[i].y+=dy*w}}const c=rn?lc('#22e0ff'):S.lock?lc('#ffe14a'):visG>.5?lc('#3dff8a'):lc('#ffd21a');for(const m of[visM,visR_]){const u=m.material.uniforms;u.t.value=calm?0:now;u.a.value=visA;u.l.value=len;u.fl.value=S.lock?clamp(S.lw/lerp(.70,.85,clamp((visN()-91)/8,0,1)),0,1):S.lk||0;u.c.value.copy(c).multiplyScalar(S.lock?2.2+Math.sin(now*14)*.7:1.5+(S.lk||0)*1.2)}visR_.position.set(P[VN-1].x,.065,-P[VN-1].y)}
 const trainC=v=>v>=95?4:v>=90?3:v>=82?2:1;
 const crOffRow=o=>`<div class="rw">${crBadgeOf('col',o.i)}<b>${SETS.col[o.i][2]}<small>${o.p}</small></b><em class="gd">${'★'.repeat(o.r)}</em></div>`;
 function crBadgeOf(k,i){const k0=LVK;useSet(k);const s=crBadge(i);useSet(k0);return s}

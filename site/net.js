@@ -249,7 +249,7 @@ function sayUI(){const b=$('emo'),p=$('emp');if(!p.childElementCount)p.innerHTML
 function sayIt(w,t){const e=$('say');e.textContent=w+': '+t;e.hidden=false;e.style.animation='none';void e.offsetWidth;e.style.animation='';clearTimeout(sayIt.t);sayIt.t=setTimeout(()=>{e.hidden=true},2600)}
 // signal chip and messages, a few times a second
 function vsHud(pr){const n=performance.now();if(pr&&Array.isArray(pr.rx)&&pr.rx[1]!==MP.rx){if(MP.rx!==undefined||pr.rx[1]>0){const t=SAYS[pr.rx[0]];if(t&&MP.rx!==undefined)sayIt(MP.n,t)}MP.rx=pr.rx[1]}if(pr&&Array.isArray(pr.bx))MP.bx=pr.bx;if(n-(MP.hu_||0)<600)return;MP.hu_=n;const N=MP.R.net?MP.R.net():{ms:MP.lat*1000},ms=Math.round(N.ms),e=$('net');e.hidden=!ms;e.className=MP.lag?'bad':ms<70?'':ms<140?'mid':'bad';e.lastChild.textContent=ms+' ms'}
-function vsOff(){for(const k of['net','emo','emp','say','vsm'])$(k).hidden=true}
+function vsOff(){$('hike').disabled=false;$('hike').textContent='Hike';for(const k of['net','emo','emp','say','vsm'])$(k).hidden=true}
 function mpTick(dt){ // true when the play is being run on the other device
  const pr=poll();if(!MP)return true;vsHud(pr);if(pr&&pr.su&&SU&&num(pr.su.g)>SU.g){const f=pr.su.fs;if(Array.isArray(f))G.sc=[num(f[1]),num(f[0])];mpFinish();return true}if(G.poss==0){remoteDefense(pr,dt);const m=pr&&pr.gm;if(m&&m.g&&num(m.g.v)>G.v){adopt(m.g);return true}
   if(S.ph=='pre'&&!$('pre').hidden&&!G.pat){MP.w8=(MP.w8||0)+dt;const ok=MP.rdy||MP.w8>14;$('hike').disabled=!ok;$('hike').textContent=ok?'Hike':'Waiting for their defense';if(MP.w8>40)$('hike').click()}return false}
@@ -271,7 +271,7 @@ function apply(m,dt){
   S.loose=Array.isArray(s.l)?{x:num(s.l[0]),y:num(s.l[1]),z:num(s.l[2]),vx:num(s.l[3]),vz:num(s.l[4]),t:1}:null;
   if(s.k&&S.k){[,S.k.stage,S.k.t,S.k.pow,S.k.ang,S.k.on]=s.k}
   if(ph=='dead'&&s.e){if(S.ph!='dead')S.dt=0;S.res={...s.e,p:S.all[s.e.p]||null}}S.ph=ph}
- else{MP.age+=dt;if(MP.age<.35){S.t+=dt;const b=S.ball;if(b&&S.ph=='air'){b.t+=dt;const k=Math.min(1,b.t/b.T);b.x=lerp(b.x0,b.tx,k);b.y=lerp(b.y0,b.ty,k);b.z=b.z0+b.vz*b.t-5.35*b.t*b.t}for(const p of S.all)if(!own_(p)){p.nx+=p.vx*dt;p.ny+=p.vy*dt}}}
+ else{MP.age+=dt;if(MP.age<.35){S.t+=dt;const b=S.ball;if(b&&S.ph=='air'){b.t+=dt;const k=Math.min(1,b.t/b.T);b.x=lerp(b.x0,b.tx,k);b.y=lerp(b.y0,b.ty,k);b.z=b.z0+b.vz*b.t-5.35*b.t*b.t}for(const p of S.all)if(p.nx!==undefined&&!own_(p)){p.nx+=p.vx*dt;p.ny+=p.vy*dt}}}
  if(S.ph=='dead')S.dt+=dt;
  for(const p of S.all){if(p.nx===undefined)continue;const mine=own_(p);if(mine){go(p,p.x+S.joy.x*6,p.y+S.joy.y*6,p.spd*1.06,dt,28)}
   const far=hyp(p.nx-p.x,p.ny-p.y)>(mine?7:5),e=far?1:1-Math.exp(-(mine?.5:12)*dt);if(!mine){p.x+=p.vx*dt;p.y+=p.vy*dt}p.x+=(p.nx-p.x)*e;p.y+=(p.ny-p.y)*e}
