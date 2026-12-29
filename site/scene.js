@@ -469,18 +469,32 @@ const wrap=a=>((a+PI*3)%(PI*2)+PI*2)%(PI*2)-PI;
 function look(q,p,tx,ty,tz,w){ // turn head, then shoulders, toward a point
  const y=wrap(Math.atan2(tx-p.x,ty-p.y)-p.h),d=hyp(tx-p.x,ty-p.y),yw=clamp(-y,-1.75,1.75)*w,pt=clamp(Math.atan2(tz-1.9,Math.max(d,.8)),-.5,.75)*w;q.ly=q.ly||0;q.lp=q.lp||0;q.lt=[yw,pt]}
 const LEG=[10,13],ARM=[4,7];
+// ---- handoffs, fakes and pitches: where the ball is, whose hands are on it, and which way each man faces ----
+const SB={a:null,b:null,c:null,k:0,f:-1},SBv=V(),SBw=V();
+const rigP=p=>rigOf(S.all.indexOf(p)),front=(p,d,y,o)=>{const q=rigP(p);return o.set(q.rx+Math.sin(p.h)*d,y,-(q.ry_+Math.cos(p.h)*d))};
+function stageBall(o){const P=S.play;SB.a=SB.b=SB.c=null;SB.f=-1;if(!P||home||RP.on||MP&&G.poss)return 0;const t=S.t,w=S.wr[1],A=S.qb,ex=(a,b,k)=>{k=clamp(k,0,1);k=k*k*(3-2*k);front(a,.44,1.10,o);o.lerp(front(b,.25,1.06,SBw),k);SB.a=a;SB.b=b;SB.k=k;return 1},D=()=>hyp(w.x-A.x,w.y-A.y);
+ if(S.ph=='hand')return t<.22?0:ex(A,w,(1.75-D())/.8);if(S.ph!='pass')return 0;
+ if(S.mesh)return t<.26?0:ex(A,w,(t-.32)/.26);
+ if(P.fl){if(t<.24)return 0;if(t<FT[0])return ex(A,w,(t-.30)/.24);if(t<FT[1]){SB.c=w;return 2}
+  if(t<FT[2]){const k=(t-FT[1])/(FT[2]-FT[1]);front(w,.36,lerp(1.08,.86,k),o);SB.b=w;SB.k=2;return 1}
+  if(t<FT[3]){const k=(t-FT[2])/(FT[3]-FT[2]);front(w,.52,1.05,o);o.lerp(front(A,.42,1.32,SBw),k);o.y+=Math.sin(k*PI)*.42;SB.b=w;SB.a=A;SB.f=k;return 1}}
+ if(P.tp!==undefined&&!S.got)return t<.24?0:ex(w,A,(1.95-D())/.85);return 0}
+// which way to look while all that is going on
+function stageFace(p){const P=S.play;if(!P||home||RP.on||p.team||S.ph!='pass'&&S.ph!='hand')return null;const w=S.wr[1],A=S.qb,t=S.t,to=(a,b)=>Math.atan2(b.x-a.x,b.y-a.y);
+ if(p==A&&(S.mesh||S.ph=='hand'||P.fl&&t<FT[0])&&t>.2&&hyp(w.x-A.x,w.y-A.y)<2.6)return clamp(to(A,w),-1.9,1.9);
+ if(p==w){if(S.mesh&&t>.3)return(P.run>0?1:-1)*lerp(1.15,.45,clamp((t-.4)/(MESH-.4),0,1));if(P.fl&&t>FT[1]-.10&&t<FT[3]+.12)return to(w,A);if(P.tp!==undefined&&!S.got&&t>.3)return clamp(to(w,A),-2,2)}return null}
 function pose(p,i,dt){
  const q=rigOf(i);if(q.snap||!q.T){if(q.from){q.rx=p.x+q.from[0];q.ry_=p.y+q.from[1];q.keep=1;q.from=null}else q.keep=0;p.vx=S.ph=='pre'?0:p.vx}
  let walk=0;if(S.ph=='pre'&&q.rx!==undefined&&(q.keep||!q.snap)){const dx=p.x-q.rx,dy=p.y-q.ry_,l=hyp(dx,dy);walk=l>.12;if(p.fall>0)walk=0;const sp=walk?Math.min(l>2?G.hu?8.4:6.6:4.8,.5+l*3.2):0;q.gap=l;p.vx=l?dx/l*sp:0;p.vy=l?dy/l*sp:0}
  const v=hyp(p.vx,p.vy),L=p.role=='ol'||p.role=='dl',pre=S.ph=='pre'&&!walk||S.ph=='kick'&&p!=S.qb,D=Math.min(dt,.05),ez=k=>1-Math.exp(-k*D),SC=S.scr&&S.ph=='pass'&&p==S.qb,R=S.run==p||SC,dead=S.ph=='dead',td=S.res&&(S.res.type=='td'||S.res.td)&&R,big=L?1.17:1.1,b=S.ball;
  let h=v>.9?Math.atan2(p.vx,p.vy):p.h;if(p.role=='qb'&&!dead&&!R&&!walk&&S.ph!='ret'&&S.ph!='loose'&&S.ph!='kick'&&S.ph!='run'){const a=S.aim||S.tell;h=a?Math.atan2(a.x-p.x,a.y-p.y):0}if(p.push&&L)h=p.team?PI:0;const grap=p.push&&p.team&&S.ph=='run'&&S.run&&hyp(S.run.x-p.x,S.run.y-p.y)<1.25;if(grap)h=Math.atan2(S.run.x-p.x,S.run.y-p.y);
  const watch=p.team&&(S.ph=='pass'||S.ph=='hand')&&!p.push&&p.role!='dl'&&!p.rush&&S.t<1.8&&v<6.2&&p.vy>-2;if(watch)h=Math.atan2(S.qb.x-p.x,S.qb.y-p.y);
- if(pre&&S.ph=='pre')h=p.team?PI:0;if(p.fall>0)h=p.h;if(td&&dead&&!p.fall&&S.dt>.75)h=(G.poss?0:PI)+(calm?0:.35);
+ if(pre&&S.ph=='pre')h=p.team?PI:0;{const f=stageFace(p);if(f!==null)h=f}if(p.fall>0)h=p.h;if(td&&dead&&!p.fall&&S.dt>.75)h=(G.poss?0:PI)+(calm?0:.35);
  const fresh0=!q.T||q.snap;
  if(fresh0){q.w=null;q.ph=rnd(1);q.T=new Float32Array(64);q.M=new Float32Array(16);q.Th=.9;q.f=0;q.lean=0;q.j=0;q.act=null;q.pq=null;q.ft=[{},{}];q.ax=q.ay=0;q.pv=[p.vx,p.vy];q.lt=null;q.ly=q.lp=0;q.hw=[0,0];q.fk=''}
  // a carrier sidestepping keeps his chest upfield; the cut itself comes from the captured move
  if(R&&S.burst>0&&S.dir)h=p.h;
- let d=wrap(h-p.h);{const m=(R?10.5:p.stun>0?6:8.5)*D,g=clamp(d*ez(R?11:9),-m,m);q.tr=lerp(q.tr||0,g,fresh0?1:ez(26));p.h+=Math.abs(q.tr)>Math.abs(d)?d:q.tr}
+ let d=wrap(h-p.h);{const m=(R?10.5:p.stun>0?6:8.5)*D,g=clamp(d*ez(R?11:9),-m,m);q.tr=lerp(q.tr||0,g,fresh0?1:ez(26));p.h+=Math.abs(q.tr)>Math.abs(d)?d:q.tr}const sb_=stageBall(SBv),cy=sb_==2&&SB.c==p;
  const ix=(p.vx-q.pv[0])/Math.max(D,.004),iy=(p.vy-q.pv[1])/Math.max(D,.004);q.pv=[p.vx,p.vy];q.ax+=(clamp(ix,-26,26)-q.ax)*ez(7);q.ay+=(clamp(iy,-26,26)-q.ay)*ez(7);
  const vf=p.vx*Math.sin(p.h)+p.vy*Math.cos(p.h),vr=p.vx*Math.cos(p.h)-p.vy*Math.sin(p.h),w={idle:0,ready:0,jog:0,run:0,sprint:0,back:0,shufL:0,shufR:0},still=clamp(1-(v-.3)/1.3,0,1),mv=1-still,sum=Math.abs(vf)+Math.abs(vr)+.01,side=clamp((Math.abs(vr)/sum-.35)/.35,0,1)*(v<6?1:0),ath=p.role!='qb'&&!dead?1:0;
  w.idle=still*(1-ath*.4);w.ready=still*ath*.4;const s1=clamp((v-2.8)/1.6,0,1),s2=clamp((v-5)/2.2,0,1);
@@ -519,7 +533,7 @@ function pose(p,i,dt){
  else if(p.push){const c=now*5.2+i*2,j=Math.sin(c),k=Math.max(0,Math.sin(c)),m=Math.max(0,-Math.sin(c));const g1=Math.sin(now*1.9+i*1.7),g2=Math.sin(now*2.7+i*3.1),lo=p.role=='dl'?-.07:0;stance({tor:-.54+lo+.05*j+.09*g1,yaw:j*.07+g2*.24,hd:.46-.06*g1,tl:.74+k*.62,tr:.20+m*.78,kl:1.05+k*.85,kr:.82+m*1.0,ul:1.42+.12*g2,ur:1.42-.12*g2,fl:.62+.18*g1,fr:.62-.14*g1,zl:-.12,zr:.12})}
  else if(p.role=='ol'&&v<2.2&&!dead)stance({tor:-.34,hd:.3,tl:.6,tr:.35,kl:.85,kr:.75,ul:.85,ur:.85,fl:1.15,fr:1.15,zl:-.15,zr:.15});
  else if(p.leap>0){clipUp('high',(p==S.u&&S.me?6:11)+(.42-p.leap)*(p==S.u&&S.me?24:14));jump=Math.sin((1-p.leap/.42)*PI)*.75;quick=1}
- else if(p.role=='qb'&&!R&&!SC&&S.ph!='pre'&&S.ph!='kick'&&S.ph!='hand'&&(S.ph=='pass'&&!(S.play&&S.play.tp!==undefined&&!S.got&&!MP)||q.th!==undefined)){passPose(q,p,D,v,S.aim||S.tell);quick=3}
+ else if(p.role=='qb'&&!R&&!SC&&S.ph!='pre'&&S.ph!='kick'&&S.ph!='hand'&&(S.ph=='pass'&&!(S.play&&!MP&&(S.play.tp!==undefined&&!S.got||S.mesh&&S.t>.24||S.play.fl&&S.t>.24&&S.t<FT[3]))||q.th!==undefined)){passPose(q,p,D,v,S.aim||S.tell);quick=3}
  else if(b&&S.ph=='air'&&b.w==p&&b.how&&cr<.62){const k=clamp(1-cr/.62,0,1),H=b.how,e=k*k*(3-2*k);
   if(H=='dive'){if(cr<.36){clipUp('fallF',2+(1-cr/.36)*6.5,1);quick=2;jump=Math.sin(clamp((1-cr/.36)*1.05,0,1)*PI*.5)*.10}else{clipUp('catch',k*8);quick=1}}
   else if(H=='high'){clipUp('high',2+k*14);quick=1;jump=Math.sin(clamp(1-(cr-.02)/.36,0,1)*PI*.5)*.62}
@@ -533,7 +547,7 @@ function pose(p,i,dt){
  else if(td&&q.act&&q.act.cel);
  else if(td){const c=now*7;eul(4,2.75+Math.sin(c)*.15,0,-.35);eul(5,.3);eul(7,2.75-Math.sin(c)*.15,0,.35);eul(8,.3);eul(3,-.2);jump=S.dt>.5?Math.max(0,Math.sin(S.dt*6.5))*.32:0}
  // the ball stays high and tight through every move
- if(R&&S.ph!='pre'&&!(p.catch>0&&!S.rb)&&!td){const sw=Math.sin(q.ph*PI*2)*.13*mv;armDir(7,[.27,-.93,.24-sw*.5],[-.20,.22,-.95],.35,-.35);if(S.burst>0&&!S.dir){eul(4,1.5,0,-.25);eul(5,.25)}}
+ if((R||cy)&&S.ph!='pre'&&!(p.catch>0&&!S.rb)&&!td){const sw=Math.sin(q.ph*PI*2)*.13*mv;armDir(7,[.27,-.93,.24-sw*.5],[-.20,.22,-.95],.35,-.35);if(S.burst>0&&!S.dir){eul(4,1.5,0,-.25);eul(5,.25)}}
  const kt=quick==3?q.th!==undefined?1:ez(34):ez(quick==2?55:quick?30:14);for(let c=0;c<16;c++){const m=Mk[c];if(m>0){const o=c*4,fresh=q.M[c]<.03||fresh0;let s=T[o]*q.T[o]+T[o+1]*q.T[o+1]+T[o+2]*q.T[o+2]+T[o+3]*q.T[o+3]<0?-1:1;for(let k=0;k<4;k++)q.T[o+k]=fresh?T[o+k]:q.T[o+k]+(T[o+k]*s-q.T[o+k])*kt}q.M[c]+=(m-q.M[c])*(fresh0?1:ez(p.fall>0?13:quick==3?16:quick==2?18:quick?14:q.up>0?5:8))}
  if(q.up>0)q.up-=D;if(Mk[0]>0)q.Th=q.M[0]<.1||fresh0?Th:q.Th+(Th-q.Th)*kt;
  for(let c=0;c<16;c++){const o=c*4,B=q.list[c].quaternion;B.set(Lq[o],Lq[o+1],Lq[o+2],Lq[o+3]).normalize();if(q.M[c]>.003){qa.set(q.T[o],q.T[o+1],q.T[o+2],q.T[o+3]).normalize();B.slerp(qa,q.M[c])}}
@@ -555,7 +569,10 @@ function pose(p,i,dt){
  // fingers: open to catch, closed on the ball, a loose fist at a sprint
  {const Q=p.role=='qb'&&!R&&(S.ph=='pass'||q.th!==undefined),inair=b&&S.ph=='air'&&b.w==p&&cr<.6,cR=Q?q.th>REL?q.th<.3?.12:.4:.62:inair?.10:R?.78:p.push&&!grap?.18:p.leap>0?.08:grap?.85:p.fall>0?.35:pre?.42:lerp(.38,.72,clamp(v/7,0,1)),cL=Q?q.th===undefined&&q.am<.5?.50:.34:inair||p.leap>0?.10:p.catch>.12&&R?.5:p.push&&!grap?.18:grap?.85:p.fall>0?.3:pre?.42:lerp(.38,.72,clamp(v/7,0,1)),C=q.m.material.cl.value,e=fresh0?1:ez(16);C.x+=(cL-C.x)*e;C.y+=(cR-C.y)*e}
  // ---- hands: to the ball, onto a block, around a runner ----
- let hw=0,wide=.1;if(b&&S.ph=='air'){const mine=b.w==p&&cr<.42,k=clamp(1-(cr-.03)/(b.how=='over'?.30:.36),0,1);wide=b.how=='over'||b.how=='low'?.075:.095;const zT=b.z0+b.vz*b.T-5.35*b.T*b.T+(b.dz||0);
+ let hw=0,wide=.1,hv=0;const gv_=sb_==1&&p==SB.a,rc=sb_==1&&p==SB.b,fk=S.play&&S.play.rpo&&S.ph=='pass'&&!S.mesh&&S.pl&&S.t<S.pl+.6&&p==S.wr[1];
+ if(gv_||rc||fk){if(SB.f>=0&&!fk){if(gv_){tC.copy(SBv);if(SB.f<.55)front(p,.42,1.25,tC);hw=1;wide=.12}else{front(p,.55,lerp(1.15,1.5,SB.f),tC);hw=clamp(1.5-SB.f*2,0,1);wide=.13}}else if(rc&&SB.k==2){tC.copy(SBv);hw=1;wide=.10}else if(gv_){tC.copy(SBv);hw=1;wide=.095}else{front(p,.25,1.06,tC);hw=.95;wide=.05;hv=.17}}
+ else if(p==S.qb&&S.play&&S.play.fl&&!MP&&S.ph=='pass'&&S.t>FT[1]&&S.t<FT[2]){front(p,.42,1.25,tC);hw=.85;wide=.13}
+ else if(b&&S.ph=='air'){const mine=b.w==p&&cr<.42,k=clamp(1-(cr-.03)/(b.how=='over'?.30:.36),0,1);wide=b.how=='over'||b.how=='low'?.075:.095;const zT=b.z0+b.vz*b.T-5.35*b.T*b.T+(b.dz||0);
    if(mine){tC.set(lerp(b.tx,b.x,k*k),lerp(zT,b.z,k*k),-lerp(b.ty,b.y,k*k));hw=k*k*(3-2*k)}else if(p.leap>0||p.catch>0){tC.set(b.x,b.z,-b.y);at(q,2,tA);const r=tA.distanceTo(tC);hw=clamp((2.1-r)/.8,0,1)}}
  else if(R&&p.catch>0&&!S.rb&&(S.ph=='run'||S.ph=='ret')&&S.cst&&S.cst!='dive'){const k=1-clamp(p.catch/.42,0,1),e=k*k*(3-2*k),h0={high:2.2,toe:2.2,one:2.05,over:1.8,low:.95}[S.cst]||1.6,f=lerp(.44,.24,e),sd=.13*e;tC.set(q.rx+Math.sin(p.h)*f+Math.cos(p.h)*sd,lerp(h0,1.18,e)+q.j,-(q.ry_+Math.cos(p.h)*f-Math.sin(p.h)*sd));hw=1-Math.pow(k,4);wide=.085}
  else if(R&&S.stiff&&S.stiff.d){const d=S.stiff.d;tC.set(d.x,1.45,-d.y);hw=clamp(S.stiff.t*5,0,1);wide=0}
@@ -564,7 +581,7 @@ function pose(p,i,dt){
  else if(dead&&S.res.p==p&&S.dt<1.15&&(S.run||S.res.type=='sack')){const o=S.run||S.qb,t=rigOf(S.all.indexOf(o));at(t,0,tC);hw=clamp(2.2-S.dt*2,0,1);wide=.13}
  else if(p.dive>0&&S.run&&S.run!=p){const t=rigOf(S.all.indexOf(S.run));at(t,0,tC);at(q,2,tA);hw=clamp((2.6-tA.distanceTo(tC))/1,0,1);wide=.24}
  if(hw>0){if(!q.hx||!(q.hwt>.05))(q.hx=q.hx||V()).copy(tC);else q.hx.lerp(tC,b&&S.ph=='air'||R&&p.catch>0?ez(45):ez(13))}q.hwt=lerp(q.hwt||0,hw,ez(hw>(q.hwt||0)?26:9));if(fresh0)q.hwt=0;
- if(q.hwt>.02&&q.hx&&!(R&&S.ph=='dead')){const f=-p.h,cx=Math.cos(f)*wide,cz=-Math.sin(f)*wide;const one=b&&S.ph=='air'&&b.w==p&&b.how=='one';for(let k=0;k<2;k++){if(R&&k==1&&!(p.catch>0)||(one||b&&S.ph=='air'&&p.leap>0&&p==S.u&&p.jq!=2)&&k==0)continue;const s=k?1:-1;tB.copy(q.hx);tB.x+=cx*s;tB.z+=cz*s;tB.y-=.02;reach(q,ARM[k],tB,q.hwt)}}
+ if(q.hwt>.02&&q.hx&&!(R&&S.ph=='dead')){const f=-p.h,cx=Math.cos(f)*wide,cz=-Math.sin(f)*wide;const one=b&&S.ph=='air'&&b.w==p&&b.how=='one';for(let k=0;k<2;k++){if(R&&k==1&&!(p.catch>0)||(one||b&&S.ph=='air'&&p.leap>0&&p==S.u&&p.jq!=2)&&k==0)continue;const s=k?1:-1;tB.copy(q.hx);tB.x+=cx*s;tB.z+=cz*s;tB.y-=.02+hv*s;reach(q,ARM[k],tB,q.hwt)}}
  // no joint may turn faster than a body can
  if(!q.pq){q.pq=q.list.map(b=>b.quaternion.clone())}else if(D>1e-4)for(let c=0;c<16;c++){const B=q.list[c].quaternion,P=q.pq[c],a=2*Math.acos(Math.min(1,Math.abs(B.dot(P)))),lim=D*(c==0?15:c<4?11:c<10?(q.th!==undefined&&q.th<.5?72:quick==2&&p.arm>0?44:cr<.4?30:19):21);if(a>lim){qa.copy(P);if(qa.dot(B)<0)qa.set(-qa.x,-qa.y,-qa.z,-qa.w);B.copy(qa.slerp(B,lim/a))}P.copy(B)}
  q.snap=0;if(q.tow){q.tow.rotation.x=clamp(.1+v*.07,0,.9)+Math.sin(q.ph*PI*4)*.12*mv;q.tow.rotation.z=Math.sin(q.ph*PI*2)*.18*mv}q.root.updateMatrixWorld(true);
@@ -646,10 +663,8 @@ function render_(dt){const rdt=dt;if(!STY)heal();if(SLO<1&&!STY)dt*=SLO;
    if(pr){const t=pr.th,n=Math.min(.34,Math.max(.12,b.T*.55-REL));if(t<REL){pr.off=null;gripBall(pr,ballM);pr.lh=(pr.lh||V()).copy(o)}else if(pr.lh&&t<REL+n){const k=(t-REL)/n,e=1-k;if(!pr.off)pr.off=pr.lh.clone().sub(o);o.addScaledVector(pr.off,e*e*(1+.6*k))}ballM.scale.setScalar(lerp(1,ballM.scale.x,clamp((t-REL)/n,0,1)))}}}else{ballM.position.set(b.x,b.z,-b.y);ballM.rotation.x+=dt*5}}
  else if(S.ph=='pre'){ballM.position.set(0,.16,-G.los);ballM.rotation.set(0,0,0)}
  else if(S.ph=='pass')gripBall(rigOf(0),ballM);else{const r=rigOf(0);r.har.localToWorld(ballM.position.set(0,-.09,-.03));r.far.getWorldQuaternion(ballM.quaternion);ballM.rotateX(1.3)}
- // flea flicker: the back takes it, turns and pitches it back
- if(S.ph=='pass'&&S.play&&S.play.fl&&S.t>.42&&S.t<1.3&&!home&&!RP.on&&G.poss==G.poss){const rb=rigOf(S.all.indexOf(S.wr[1])),o=ballM.position;vA.copy(o);at(rb,2,vB);vB.y-=.18;const k=S.t<.98?1-clamp((S.t-.42)/.12,0,1):clamp((S.t-.98)/.32,0,1);o.copy(vB).lerp(vA,k);if(S.t>.98){o.y+=Math.sin(k*PI)*.35;ballM.rotateX(S.t*14)}}
- // halfback pass: the first man holds it until the exchange
- if(S.ph=='pass'&&S.play&&S.play.tp!==undefined&&!S.got&&!home&&!RP.on){at(rigOf(S.all.indexOf(S.wr[1])),2,ballM.position);ballM.position.y-=.16;ballM.position.z-=.2}
+ // exchanges, fakes and the toss back
+ {const m=S.ph=='pass'||S.ph=='hand'?stageBall(SBv):0;if(m==2)tuckBall(rigP(SB.c),ballM);else if(m){ballM.position.copy(SBv);ballM.scale.setScalar(1.05);if(SB.f>=0){ballM.rotation.set(SB.f*7,0,PI/2)}else ballM.rotation.set(0,PI/2-(SB.a||SB.b).h,0)}}
  // a handoff or a pitch travels between the two players
  if(S.pf&&S.t-S.pf.t<S.pf.d&&S.t>=S.pf.t&&!home&&!RP.on){const k=(S.t-S.pf.t)/S.pf.d,o=ballM.position;if(!S.pf.p)S.pf.p=(pfV.v||S.qb&&V(S.qb.x,1.1,-S.qb.y)).clone();vA.copy(o);o.copy(S.pf.p).lerp(vA,k);if(S.pf.c){o.y+=Math.sin(k*PI)*.45;ballM.rotateZ(k*14)}}
  (pfV.v=pfV.v||V()).copy(ballM.position);
@@ -658,8 +673,8 @@ function render_(dt){const rdt=dt;if(!STY)heal();if(SLO<1&&!STY)dt*=SLO;
  losL.position.set(0,.025,-G.los);fdL.position.set(0,.025,-Math.min(100,G.first));fdL.visible=G.first<100;losL.visible=!home&&S.ph!='kick'&&!S.ko;fdL.visible=fdL.visible&&!home;
  dash.visible=!home&&G.poss==0&&(S.ph=='pre'||(S.ph=='pass'||S.ph=='hand')&&S.t<.9);dash.material.opacity=S.ph=='pre'?.85:.85*(1-S.t/.9);
  const Y=lc('#ffd21a'),Wt=lc('#ffffff'),a=S.aim;
- S.wr.forEach((w,i)=>{const m=lock[i],vis=!home&&(D>0&&(S.ph=='pass'&&w.role!='rb'&&!(S.scr&&S.qb.y>G.los)||S.ph=='run'&&w==S.run||S.ph=='air'&&w==b.w)||D<0&&S.ph=='run'&&w==S.run);m.visible=vis;const on=a&&a.w==w||S.ph!='pass';m.position.set(w.x,.03,-w.y);m.scale.setScalar(on?1.25:1);m.material.color.copy(D<0?lc('#ff4a5c'):on?Y:Wt)});
- userR.visible=!home&&G.poss==1&&!!S.u&&S.ph!='dead';if(!home&&wrOn()&&(S.ph=='pre'||S.ph=='air'&&!goldOn())){userR.visible=true;userR.position.set(S.me.x,.03,-S.me.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}else if(!home&&S.mesh&&S.key&&!G.poss){userR.visible=true;userR.position.set(S.key.x,.03,-S.key.y);userR.scale.setScalar(1.15+Math.sin(now*12)*.08)}else if(!home&&S.ph=='pre'&&S.play&&S.play.hi!==undefined&&G.poss==0){const q=rigOf(S.all.indexOf(S.wr[S.play.hi]));userR.visible=true;userR.position.set(q.rx,.03,-q.ry_)}else if(S.u){userR.position.set(S.u.x,.03,-S.u.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}
+ S.wr.forEach((w,i)=>{const m=lock[i],vis=!home&&(D>0&&(S.ph=='pass'&&w.role!='rb'&&!(S.scr&&S.qb.y>G.los)||S.ph=='run'&&w==S.run||S.ph=='air'&&w==b.w)||D<0&&S.ph=='run'&&w==S.run);m.visible=vis;const on=a&&a.w==w||S.ph!='pass';m.position.set(w.x,.03,-w.y);m.scale.setScalar(on?1.25:1);m.material.color.copy(D<0?lc('#ff4a5c'):on?Y:Wt);if(w==S.hr_&&S.ph=='pass'&&!on){m.scale.setScalar(1.35+Math.sin(now*10)*.12);m.material.color.copy(lc('#3ddc6e'))}});
+ userR.visible=!home&&G.poss==1&&!!S.u&&S.ph!='dead';if(!home&&wrOn()&&(S.ph=='pre'||S.ph=='air'&&!goldOn())){userR.visible=true;userR.position.set(S.me.x,.03,-S.me.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}else if(!home&&S.key&&!G.poss&&(S.mesh||S.ph=='pre')){userR.visible=true;userR.position.set(S.key.x,.03,-S.key.y);userR.scale.setScalar(1.15+Math.sin(now*12)*.08)}else if(!home&&S.ph=='pre'&&S.play&&S.play.hi!==undefined&&G.poss==0){const q=rigOf(S.all.indexOf(S.wr[S.play.hi]));userR.visible=true;userR.position.set(q.rx,.03,-q.ry_)}else if(S.u){userR.position.set(S.u.x,.03,-S.u.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}
  const tg=a||(S.ph=='air'&&(D>0||b.t>.18)?{x:b.tx,y:b.ty,w:1,err:.9}:null);ring.visible=dotR.visible=!!tg;dots.visible=!!a;
  if(tg){ring.position.set(tg.x,.04,-tg.y);dotR.position.set(tg.x,.04,-tg.y);ring.scale.setScalar(Math.max(.35,tg.err));ring.material.color.copy(tg.w?Y:Wt);if(S.lock)ring.material.color.multiplyScalar(2);dotR.material.color.copy(tg.w?Y:Wt)}
  if(a){const q=S.qb,T=airT(hyp(a.x-q.x,a.y-q.y)),A=arc(q,a,T),red=lc('#ff3b4e');for(let i=0;i<36;i++){const k=(i+1)/37,t=k*T,x=lerp(q.x+.35,a.x,k),y=lerp(q.y+.5,a.y,k),z=A.z0+A.vz*t-5.35*t*t;tmp.position.set(x,z,-y);tmp.rotation.set(0,0,0);tmp.scale.setScalar(.6+k*1.1);tmp.updateMatrix();dots.setMatrixAt(i,tmp.matrix);let hot=0;if(k>.2&&k<.92&&z<2.6)for(const d of S.db)if(hyp(d.x+d.vx*t*.5-x,d.y+d.vy*t*.5-y)<1.5)hot=1;dots.setColorAt(i,hot?red:a.w?Y:Wt)}dots.instanceMatrix.needsUpdate=true;dots.instanceColor.needsUpdate=true}
