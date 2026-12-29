@@ -216,7 +216,7 @@ const GK=['clock','los','first','down','pat','ko','ot','wind','fresh','fd','v','
 function packG(){const o={sc:G.sc,p:G.poss,m:MP.msg||''};for(const k of GK)o[k]=k=='clock'?Math.round(G[k]*10)/10:G[k]||0;return o}
 function pack(){
  const P=[],X=[];S.all.forEach((p,i)=>{P.push(Math.round(p.x*20),Math.round(p.y*20),Math.round(p.vx*10),Math.round(p.vy*10));const f=[p.fall,p.stun,p.catch,p.arm,p.leap,p.dive||0,p.push?1:0];if(f.some(v=>v>0))X.push([i,...f.map(v=>Math.round((v||0)*50)/50)])});
- const b=S.ball,k=S.k,r=S.res,m={ph:PHS.indexOf(S.ph),t:q1_(S.t),P,X,r:ix(S.run),u:ix(S.u),rb:S.rb,sc:S.scr,ko:S.ko,bu:q1_(S.burst||0),d:S.dir||0,c:Math.round(performance.now()),rt:MP.it?[MP.it,Math.round(performance.now()-MP.ita)]:0,bk:S.wr[1].role=='rb'?1:0,ty:S.type,g:S.gap,w:S.wrap?1:0};
+ const b=S.ball,k=S.k,r=S.res,m={ph:PHS.indexOf(S.ph),t:q1_(S.t),P,X,r:ix(S.run),u:ix(S.u),rb:S.rb,sc:S.scr,ko:S.ko,bu:q1_(S.burst||0),d:S.dir||0,c:Math.round(performance.now()),rt:MP.it?[MP.it,Math.round(performance.now()-MP.ita)]:0,bk:S.wr[1].role=='rb'?1:0,ty:S.type,g:S.gap,w:S.wrap?1:0,tw:S.play&&S.play.tp!==undefined?1:0};
  if(b)m.b=[b.x0,b.y0,b.z0,b.tx,b.ty,b.T,b.t,b.vz,b.x,b.y,b.z].map(v=>Math.round((v||0)*100)/100).concat(ix(b.w),b.type||'');
  if(S.loose)m.l=[S.loose.x,S.loose.y,S.loose.z,S.loose.vx,S.loose.vz].map(v=>Math.round(v*100)/100);
  if(k)m.k=[k.type,k.stage,q1_(k.t),k.pow,k.ang,k.on?1:0];
@@ -264,7 +264,7 @@ function apply(m,dt){
  if(fresh){MP.age=0;
   // line this picture up with the sender's clock: how old it is, whatever the network did to it on the way
   const nw=performance.now(),c=num(s.c),of=nw-c;MP.off=Math.min(MP.off+.4,of);if(!MP.R.net&&Array.isArray(s.rt)&&s.rt[0]){const r=(nw-num(s.rt[0])-num(s.rt[1]))/2000;if(r>=0&&r<1)MP.lat+=(Math.min(r,.12)-MP.lat)*.1}
-  const age=ph=='dead'||ph=='pre'?0:clamp((of-MP.off)/1000,0,.2)+MP.lat;S.t=num(s.t)+age;S.run=S.all[s.r]||null;const u=S.all[s.u];if(s.u!==MP.hu){MP.hu=s.u;if(u)S.u=u}S.rb=s.rb;S.scr=s.sc;S.burst=num(s.bu);S.dir=num(s.d);S.type=THROWS[s.ty]?s.ty:'touch';S.gap=num(s.g,1);S.wrap=s.w?{n:1}:null;
+  const age=ph=='dead'||ph=='pre'?0:clamp((of-MP.off)/1000,0,.2)+MP.lat;S.t=num(s.t)+age;S.twr=ph!='pre'&&s.tw?1:0;S.run=S.all[s.r]||null;const u=S.all[s.u];if(s.u!==MP.hu){MP.hu=s.u;if(u)S.u=u}S.rb=s.rb;S.scr=s.sc;S.burst=num(s.bu);S.dir=num(s.d);S.type=THROWS[s.ty]?s.ty:'touch';S.gap=num(s.g,1);S.wrap=s.w?{n:1}:null;
   S.all.forEach((p,i)=>{const vx=num(P[i*4+2])/10,vy=num(P[i*4+3])/10,mine=own_(p);p.nx=num(P[i*4])/20+vx*age;p.ny=num(P[i*4+1])/20+vy*age;if(!mine){p.vx=vx;p.vy=vy}p.fall=p.stun=p.catch=p.arm=p.leap=p.dive=p.push=0});
   if(Array.isArray(s.X))for(const x of s.X){const p=S.all[x[0]];if(p)[p.fall,p.stun,p.catch,p.arm,p.leap,p.dive,p.push]=x.slice(1).map(v=>num(v))}
   if(Array.isArray(s.b)){const b=s.b.map((v,i)=>i<12?num(v):v);S.ball={x0:b[0],y0:b[1],z0:b[2],tx:b[3],ty:b[4],T:b[5]||1,t:b[6],vz:b[7],x:b[8],y:b[9],z:b[10],w:S.all[b[11]],type:b[12]};if(ph=='air'){const q=S.ball;q.t=Math.min(q.T,q.t+age);const k=q.t/q.T;q.x=lerp(q.x0,q.tx,k);q.y=lerp(q.y0,q.ty,k);q.z=q.z0+q.vz*q.t-5.35*q.t*q.t}}else S.ball=null;
