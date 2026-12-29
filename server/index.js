@@ -7,6 +7,7 @@ import { DurableObject } from 'cloudflare:workers';
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), m = /^\/(room|match)\/([BCDFGHJKMNPQRTVWXZ2-9]{5}|[a-f0-9]{32})$/.exec(url.pathname), online = url.pathname === '/online';
+    if (url.pathname === '/report' || url.pathname.startsWith('/reports/')) return reports(req, env, url);
     if (!online && (!m || (m[1] === 'match') !== (m[2].length === 32))) return env.ASSETS.fetch(req);
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('This address is only for live games.', { status: 426 });
     let from = ''; try { from = new URL(req.headers.get('Origin')).host } catch (e) {}
@@ -14,6 +15,40 @@ export default {
     return online ? env.LOBBY.get(env.LOBBY.idFromName('main')).fetch(req) : env.ROOMS.get(env.ROOMS.idFromName(m[2])).fetch(req);
   }
 };
+
+// Bug reports. Players can only send. Reading needs a private key: only its SHA-256 is kept in settings, and with none set nobody can read.
+const OPEN = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Cache-Control': 'no-store' };
+const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+async function reports(req, env, url) {
+  const box = env.REPORTS.get(env.REPORTS.idFromName('main'));
+  if (url.pathname === '/report') {
+    if (req.method === 'OPTIONS') return new Response(null, { headers: OPEN });
+    if (req.method !== 'POST') return new Response('Send only', { status: 405, headers: OPEN });
+    if (+(req.headers.get('Content-Length') || 0) > 9000) return new Response('Too long', { status: 413, headers: OPEN });
+    const body = await req.text(); if (body.length > 9000) return new Response('Too long', { status: 413, headers: OPEN });
+    let r; try { r = JSON.parse(body) } catch (e) { return new Response('Bad report', { status: 400, headers: OPEN }) }
+    const text = typeof r?.m === 'string' ? r.m.trim().slice(0, 400) : '', kind = String(r?.k || '');
+    if (text.length < 4 || !['look', 'stuck', 'crash', 'play', 'online', 'idea'].includes(kind)) return new Response('Bad report', { status: 400, headers: OPEN });
+    const ok = await box.add(await sha('nh' + (req.headers.get('CF-Connecting-IP') || '')), kind, text, JSON.stringify(r.i || {}).slice(0, 8000));
+    return new Response(ok ? 'Thanks' : 'Slow down', { status: ok ? 200 : 429, headers: OPEN });
+  }
+  const want = env.REPORT_KEY_HASH || '', key = url.pathname.slice(9);
+  if (want.length !== 64 || key.length < 32 || await sha(key) !== want) return new Response('Not found', { status: 404 });
+  return new Response(JSON.stringify(await box.list(+(url.searchParams.get('after') || 0)), null, 1), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+}
+export class Reports extends DurableObject {
+  seen = new Map(); day = [0, 0];
+  constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER, k TEXT, m TEXT, i TEXT)') }
+  // five an hour from one place and 300 a day in all. The address is only held in memory as a scrambled code, never saved
+  add(who, k, m, i) {
+    const now = Date.now(), d = Math.floor(now / 864e5), L = (this.seen.get(who) || []).filter(t => now - t < 36e5);
+    if (this.day[0] !== d) this.day = [d, 0]; if (L.length >= 5 || this.day[1] >= 300) return false;
+    L.push(now); this.seen.set(who, L); if (this.seen.size > 2000) this.seen.clear(); this.day[1]++;
+    this.sql.exec('INSERT INTO reports(t,k,m,i) VALUES(?,?,?,?)', now, k, m, i);
+    this.sql.exec('DELETE FROM reports WHERE t<? OR id<=(SELECT MAX(id) FROM reports)-1000', now - 90 * 864e5); return true;
+  }
+  list(after) { return this.sql.exec('SELECT * FROM reports WHERE id>? ORDER BY id LIMIT 25', after || 0).toArray().map(r => { let i; try { i = JSON.parse(r.i) } catch (e) { i = r.i } return { id: r.id, at: new Date(r.t).toISOString(), kind: r.k, says: r.m, info: i } }) }
+}
 
 export class Room extends DurableObject {
   rate = new Map();

@@ -7,6 +7,8 @@
   "workers_dev": true,
   "assets": { "directory": "./site", "binding": "ASSETS" },
   // Live rooms for games, and the waiting line with rankings for online draft
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "LOBBY", "class_name": "Lobby" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Lobby"] }]
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "LOBBY", "class_name": "Lobby" }, { "name": "REPORTS", "class_name": "Reports" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Lobby"] }, { "tag": "v3", "new_sqlite_classes": ["Reports"] }],
+  // SHA-256 of the private key for reading bug reports. Empty means reading is off
+  "vars": { "REPORT_KEY_HASH": "" }
 }
