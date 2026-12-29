@@ -4,7 +4,7 @@
 let MP=null,ROOM=null,lob={on:0};
 const nick=t=>String(t||'').replace(/[^A-Za-z0-9 ]/g,'').trim().slice(0,12);
 const roomUp=(async()=>{try{ROOM=await window.claude?.use?.('room')||null}catch(e){ROOM=null}return ROOM})();
-const PHS=['pre','pass','hand','air','run','ret','loose','kick','dead'],q1_=v=>Math.round(v*20)/20;
+const PHS=['pre','pass','hand','air','run','ret','loose','kick','dead'],q1_=v=>Math.round(v*20)/20,q4_=v=>Math.round(v*4)/4,qk_=v=>Math.round(v*1000)/1000;
 const ix=p=>p?S.all.indexOf(p):-1;
 
 // ---- the screen where two people find each other ----
@@ -214,10 +214,12 @@ function closeMP(){MP=null;vsOff();suStop()}
 // ---- sending ----
 const GK=['clock','los','first','down','pat','ko','ot','wind','fresh','fd','v','over','kx','ky','kz','kT','ksx','ksy','kl'];
 function packG(){const o={sc:G.sc,p:G.poss,m:MP.msg||''};for(const k of GK)o[k]=k=='clock'?Math.round(G[k]*10)/10:G[k]||0;return o}
+// after the snap the other phone is told how the ball is being handed around, so it can show the same exchange
+const spOf=()=>{const P=S.play;return P?[P.rpo?1:P.fl?2:P.tp!==undefined?3:P.run!==undefined?4:0,P.run>0?1:-1,S.mesh?1:0,S.got?1:0,qk_(S.pl||0)]:0},plO=()=>MP&&G.poss?S.sp:S.play;
 function pack(){
- const P=[],X=[];S.all.forEach((p,i)=>{P.push(Math.round(p.x*20),Math.round(p.y*20),Math.round(p.vx*10),Math.round(p.vy*10));const f=[p.fall,p.stun,p.catch,p.arm,p.leap,p.dive||0,p.push?1:0];if(f.some(v=>v>0))X.push([i,...f.map(v=>Math.round((v||0)*50)/50)])});
- const b=S.ball,k=S.k,r=S.res,m={ph:PHS.indexOf(S.ph),t:q1_(S.t),P,X,r:ix(S.run),u:ix(S.u),rb:S.rb,sc:S.scr,ko:S.ko,bu:q1_(S.burst||0),d:S.dir||0,c:Math.round(performance.now()),rt:MP.it?[MP.it,Math.round(performance.now()-MP.ita)]:0,bk:S.wr[1].role=='rb'?1:0,ty:S.type,g:S.gap,w:S.wrap?1:0,tw:S.play&&S.play.tp!==undefined?1:0};
- if(b)m.b=[b.x0,b.y0,b.z0,b.tx,b.ty,b.T,b.t,b.vz,b.x,b.y,b.z].map(v=>Math.round((v||0)*100)/100).concat(ix(b.w),b.type||'');
+ const P=[],X=[];S.all.forEach((p,i)=>{P.push(q4_(p.x*20),q4_(p.y*20),q4_(p.vx*10),q4_(p.vy*10));const f=[p.fall,p.stun,p.catch,p.arm,p.leap,p.dive||0,p.push?1:0];if(f.some(v=>v>0))X.push([i,...f.map(v=>Math.round((v||0)*50)/50)])});
+ const b=S.ball,k=S.k,r=S.res,m={ph:PHS.indexOf(S.ph),t:qk_(S.t),P,X,sp:S.ph=='pass'||S.ph=='hand'||S.ph=='air'?spOf():0,r:ix(S.run),u:ix(S.u),rb:S.rb,sc:S.scr,ko:S.ko,bu:q1_(S.burst||0),d:S.dir||0,c:Math.round(performance.now()),rt:MP.it?[MP.it,Math.round(performance.now()-MP.ita)]:0,bk:S.wr[1].role=='rb'?1:0,ty:S.type,g:S.gap,w:S.wrap?1:0,tw:S.play&&S.play.tp!==undefined?1:0};
+ if(b)m.b=[b.x0,b.y0,b.z0,b.tx,b.ty,b.T,b.t,b.vz,b.x,b.y,b.z].map((v,i)=>i==5||i==6?qk_(v||0):Math.round((v||0)*100)/100).concat(ix(b.w),b.type||'');
  if(S.loose)m.l=[S.loose.x,S.loose.y,S.loose.z,S.loose.vx,S.loose.vz].map(v=>Math.round(v*100)/100);
  if(k)m.k=[k.type,k.stage,q1_(k.t),k.pow,k.ang,k.on?1:0];
  if(S.ph=='dead'&&r){const{p,...q}=r;m.e={...q,p:ix(p)}}
@@ -242,7 +244,7 @@ function remoteDefense(pr,dt){ // the ball is ours: their thumb moves one defend
  if(Array.isArray(i.j)){const x=num(i.j[0]),y=num(i.j[1]),l=Math.max(1,hyp(x,y));S.joy={x:x/l,y:y/l}}else S.joy=null;
  if(i.t!==MP.it){MP.it=num(i.t);MP.ita=performance.now()}
  if(i.w>MP.sw){MP.sw=i.w;const d=S.all[i.s];if(d&&d.team&&!d.gone&&S.ph!='pre'&&S.ph!='dead')S.u=d}
- {const p=i.p,d=S.u;if(Array.isArray(p)&&d&&ix(d)==p[0]&&own_(d)&&!d.wr&&!(d.dive>0)&&!(d.ol&&d.hit&&S.t<d.beat)){const a=Math.min(.15,(performance.now()-MP.ita)/1000+(MP.lat||.04)),x=clamp(num(p[1])/20+num(p[3])/10*a,-HX-1,HX+1),y=num(p[2])/20+num(p[4])/10*a;if(hyp(x-d.x,y-d.y)<7){const e=1-Math.exp(-14*dt);d.x+=(x-d.x)*e;d.y+=(y-d.y)*e}}}
+ {const p=i.p,d=S.u;if(Array.isArray(p)&&d&&ix(d)==p[0]&&own_(d)&&!d.wr&&!(d.dive>0)&&!(d.ol&&d.hit&&S.t<d.beat)){const a=Math.min(.15,(performance.now()-MP.ita)/1000+(MP.lat||.04)),x=clamp(num(p[1])/20+num(p[3])/10*a,-HX-1,HX+1),y=num(p[2])/20+num(p[4])/10*a;if(hyp(x-d.x,y-d.y)<7){const e=1-Math.exp(-15*dt);d.x+=(x-d.x)*e;d.y+=(y-d.y)*e}}}
  if(i.a>MP.sa){MP.sa=i.a;if(S.ph=='kick'){if(S.kb===undefined)S.kb=S.t}else if(S.ph=='air'&&S.ball&&i.at>0){const b=S.ball,t=b.t;b.t=clamp(num(i.at,t),t-.35,t);action();b.t=t}else if(S.ph!='pre'&&S.ph!='dead'){const h=i.h,d=S.u,R=S.run;if(R&&d&&Array.isArray(h)&&!d.wr&&!(d.fall>0)&&!(d.stun>0)&&!d.push){const x=R.x+num(h[0],99),y=R.y+num(h[1],99);if(hyp(x-d.x,y-d.y)<2.4){d.x=x;d.y=y}}action()}}}
 const SAYS=['Nice play','Good game','Got lucky','Too easy','Your turn','Let\'s go'];
 function sayUI(){const b=$('emo'),p=$('emp');if(!p.childElementCount)p.innerHTML=SAYS.map((t,i)=>`<button data-sy="${i}">${t}</button>`).join('');b.onclick=()=>{p.hidden=!p.hidden};p.onclick=e=>{const k=e.target.dataset&&e.target.dataset.sy;if(k===undefined||!MP)return;p.hidden=true;if(performance.now()-(MP.sy||0)<1500)return;MP.sy=performance.now();MP.R.presence({rx:[+k,++MP.sn]}).catch(()=>{});sayIt('You',SAYS[k])}}
@@ -256,26 +258,51 @@ function mpTick(dt){ // true when the play is being run on the other device
  const m=pr&&pr.gm;if(m&&m.g){if(num(m.g.v)>G.v){adopt(m.g);return true}if(m.g.v==G.v&&m.s)apply(m,dt)}else glide(dt);
  tip(MP.lag?'Waiting for their connection':'');return true}
 function glide(dt){for(const p of S.all){p.x+=p.vx*dt;p.y+=p.vy*dt}}
+// Everything here aims at one thing: what you see never jumps. A message says where people were a moment ago. From that the
+// game works out where they are now, and bodies, ball and clock flow toward it with their own momentum.
+const mineNow=()=>MP.jt&&performance.now()-MP.jt<380,ownD=p=>own_(p)||p&&p==S.u&&mineNow()&&LIVE.includes(S.ph)&&!(p.fall>0)&&!(p.stun>0)&&!p.push;
 function apply(m,dt){
  const s=m.s,ph=PHS[s.ph]||'pre',P=s.P;if(!Array.isArray(P)||P.length!=80)return;const fresh=m!=MP.lm;MP.lm=m;G.clock=num(m.g.clock,G.clock);
  if(ph!='pre'&&S.ph=='pre'&&!$('pre').hidden){show({dfb:1});call('');MP.in.rdy=1}
  if(!!s.bk!=(S.wr[1].role=='rb')&&!s.ko&&!s.k){lineup(s.bk?PLAYS[0]:PLAY0);MP.hu=-9;snapRigs()}
  if(s.k&&!S.k){const t=s.k[0]=='punt'?'punt':'fg';kickLine(t);snapRigs();cut();show({dfb:1});call(G.pat?'Extra point':t=='fg'?'Field goal try':'They punt','')}
- if(fresh){MP.age=0;
+ // time first: both clocks run on, then lean gently toward the sender's
+ MP.age=fresh?0:MP.age+dt;const stall=MP.age>.4,live=ph!='pre'&&ph!='dead';if(!stall){S.t+=dt;S.tt=(S.tt===undefined?S.t:S.tt)+dt;const b=S.ball;if(b&&S.ph=='air'){b.t+=dt;b.tt=(b.tt===undefined?b.t:b.tt)+dt}}
+ for(const p of S.all)if(p.nx!==undefined){if(stall){p.nvx*=Math.exp(-7*dt);p.nvy*=Math.exp(-7*dt)}p.nx+=p.nvx*dt;p.ny+=p.nvy*dt}
+ if(fresh){
   // line this picture up with the sender's clock: how old it is, whatever the network did to it on the way
   const nw=performance.now(),c=num(s.c),of=nw-c;MP.off=Math.min(MP.off+.4,of);if(!MP.R.net&&Array.isArray(s.rt)&&s.rt[0]){const r=(nw-num(s.rt[0])-num(s.rt[1]))/2000;if(r>=0&&r<1)MP.lat+=(Math.min(r,.12)-MP.lat)*.1}
-  const age=ph=='dead'||ph=='pre'?0:clamp((of-MP.off)/1000,0,.2)+MP.lat;S.t=num(s.t)+age;S.twr=ph!='pre'&&s.tw?1:0;S.run=S.all[s.r]||null;const u=S.all[s.u];if(s.u!==MP.hu){MP.hu=s.u;if(u)S.u=u}S.rb=s.rb;S.scr=s.sc;S.burst=num(s.bu);S.dir=num(s.d);S.type=THROWS[s.ty]?s.ty:'touch';S.gap=num(s.g,1);S.wrap=s.w?{n:1}:null;
-  S.all.forEach((p,i)=>{const vx=num(P[i*4+2])/10,vy=num(P[i*4+3])/10,mine=own_(p);p.nx=num(P[i*4])/20+vx*age;p.ny=num(P[i*4+1])/20+vy*age;if(!mine){p.vx=vx;p.vy=vy}p.fall=p.stun=p.catch=p.arm=p.leap=p.dive=p.push=0});
+  const age=live?clamp((of-MP.off)/1000,0,.2)+MP.lat:0,ago=clamp((c-(MP.lc||0))/1000,0,1);MP.lc=c;
+  const T1=num(s.t)+age,was=S.ph;S.tt=T1;if(was=='pre'&&live)S.t=Math.max(0,T1-.12);else if(Math.abs(T1-S.t)>.3||ph=='pre')S.t=T1;
+  const sp=s.sp;S.sp=Array.isArray(sp)&&live?{rpo:sp[0]==1,fl:sp[0]==2,tp:sp[0]==3?1:undefined,run:sp[0]==1||sp[0]==4?num(sp[1],1)*3:undefined}:null;S.mesh=S.sp&&sp[2]?1:0;S.got=S.sp&&sp[3]?1:0;S.pl=S.sp?num(sp[4]):0;
+  S.twr=ph!='pre'&&s.tw?1:0;S.run=S.all[s.r]||null;const u=S.all[s.u];if(s.u!==MP.hu){MP.hu=s.u;if(u)S.u=u}S.rb=s.rb;S.scr=s.sc;S.burst=num(s.bu);S.dir=num(s.d);S.type=THROWS[s.ty]?s.ty:'touch';S.gap=num(s.g,1);S.wrap=s.w?{n:1}:null;
+  S.all.forEach((p,i)=>{const vx=num(P[i*4+2])/10,vy=num(P[i*4+3])/10,k=ago>.006&&ago<.16&&live&&p.rvx!==undefined;
+   // how he is speeding up or turning, so a cut is carried on and not found out late
+   p.nax=k?lerp(p.nax||0,clamp((vx-p.rvx)/ago,-24,24)*.2,.4):0;p.nay=k?lerp(p.nay||0,clamp((vy-p.rvy)/ago,-24,24)*.2,.4):0;p.rvx=vx;p.rvy=vy;
+   const a=Math.min(age,.14);p.nx=num(P[i*4])/20+vx*age+p.nax*a*a*.5;p.ny=num(P[i*4+1])/20+vy*age+p.nay*a*a*.5;p.nvx=vx+p.nax*a*.8;p.nvy=vy+p.nay*a*.8;p.fall=p.stun=p.catch=p.arm=p.leap=p.dive=p.push=0});
   if(Array.isArray(s.X))for(const x of s.X){const p=S.all[x[0]];if(p)[p.fall,p.stun,p.catch,p.arm,p.leap,p.dive,p.push]=x.slice(1).map(v=>num(v))}
-  if(Array.isArray(s.b)){const b=s.b.map((v,i)=>i<12?num(v):v);S.ball={x0:b[0],y0:b[1],z0:b[2],tx:b[3],ty:b[4],T:b[5]||1,t:b[6],vz:b[7],x:b[8],y:b[9],z:b[10],w:S.all[b[11]],type:b[12]};if(ph=='air'){const q=S.ball;q.t=Math.min(q.T,q.t+age);const k=q.t/q.T;q.x=lerp(q.x0,q.tx,k);q.y=lerp(q.y0,q.ty,k);q.z=q.z0+q.vz*q.t-5.35*q.t*q.t}}else S.ball=null;
-  S.loose=Array.isArray(s.l)?{x:num(s.l[0]),y:num(s.l[1]),z:num(s.l[2]),vx:num(s.l[3]),vz:num(s.l[4]),t:1}:null;
+  if(Array.isArray(s.b)){const b=s.b.map((v,i)=>i<12?num(v):v),o=S.ball,T=b[5]||1,t1=Math.min(T,b[6]+age);
+   if(o&&o.x0==b[0]&&o.y0==b[1]&&o.tx==b[3]&&o.ty==b[4]&&S.ph==ph){o.w=S.all[b[11]];o.T=T;o.vz=b[7];o.z0=b[2];if(ph=='air'){o.tt=t1;if(Math.abs(t1-o.t)>.3)o.t=t1}else o.to=[b[8],b[9],b[10]]}
+   else S.ball={x0:b[0],y0:b[1],z0:b[2],tx:b[3],ty:b[4],T,t:ph=='air'?Math.max(0,t1-.13):b[6],tt:t1,vz:b[7],x:b[8],y:b[9],z:b[10],w:S.all[b[11]],type:b[12]}}else S.ball=null;
+  if(Array.isArray(s.l)){const l=s.l.map(v=>num(v)),o=S.loose;S.loose=o||{x:l[0],y:l[1],z:l[2],t:1};Object.assign(S.loose,{to:[l[0]+l[3]*age,l[1],l[2]],vx:l[3],vz:l[4]})}else S.loose=null;
   if(s.k&&S.k){[,S.k.stage,S.k.t,S.k.pow,S.k.ang,S.k.on]=s.k}
   if(ph=='dead'&&s.e){if(S.ph!='dead')S.dt=0;S.res={...s.e,p:S.all[s.e.p]||null}}S.ph=ph}
- else{MP.age+=dt;if(MP.age<.35){S.t+=dt;const b=S.ball;if(b&&S.ph=='air'){b.t+=dt;const k=Math.min(1,b.t/b.T);b.x=lerp(b.x0,b.tx,k);b.y=lerp(b.y0,b.ty,k);b.z=b.z0+b.vz*b.t-5.35*b.t*b.t}for(const p of S.all)if(p.nx!==undefined&&!own_(p)){p.nx+=p.vx*dt;p.ny+=p.vy*dt}}}
- if(S.ph=='dead')S.dt+=dt;
- for(const p of S.all){if(p.nx===undefined)continue;const mine=own_(p);if(mine){go(p,p.x+S.joy.x*6,p.y+S.joy.y*6,p.spd*1.06,dt,28)}
-  const far=hyp(p.nx-p.x,p.ny-p.y)>(mine?7:5),e=far?1:1-Math.exp(-(mine?.5:12)*dt);if(!mine){p.x+=p.vx*dt;p.y+=p.vy*dt}p.x+=(p.nx-p.x)*e;p.y+=(p.ny-p.y)*e}
+ {const e=1-Math.exp(-7*dt);if(S.tt!==undefined)S.t+=(S.tt-S.t)*e;const b=S.ball;
+  if(b){if(S.ph=='air'){if(b.tt!==undefined)b.t+=(b.tt-b.t)*e;b.t=Math.min(b.t,b.T+.05);const k=Math.min(1,b.t/b.T);b.x=lerp(b.x0,b.tx,k);b.y=lerp(b.y0,b.ty,k);b.z=b.z0+b.vz*b.t-5.35*b.t*b.t}else if(b.to){const f=1-Math.exp(-20*dt);b.x+=(b.to[0]-b.x)*f;b.y+=(b.to[1]-b.y)*f;b.z+=(b.to[2]-b.z)*f}}
+  const l=S.loose;if(l&&l.to){const f=1-Math.exp(-18*dt);l.to[0]+=num(l.vx)*dt;l.x+=(l.to[0]-l.x)*f;l.y+=(l.to[1]-l.y)*f;l.z+=(l.to[2]-l.z)*f}}
+ if(S.ph=='dead')S.dt+=dt;if(S.joy&&own_(S.u))MP.jt=performance.now();
+ const nw=performance.now(),D=MP.pd;
+ for(const p of S.all){if(p.nx===undefined)continue;
+  // your own tap shows at once; the other phone's version of it catches up later
+  if(D&&D.u==p){if(D.k=='leap'){p.leap=Math.max(0,.42-(nw-D.at)/1000)}else if(S.ph=='run'&&nw-D.at<320){p.dive=Math.max(.01,.32-(nw-D.at)/1000);p.fall=0;const e=1-Math.exp(-dt*20);p.vx+=(D.dx*13-p.vx)*e;p.vy+=(D.dy*13-p.vy)*e;p.x+=p.vx*dt;p.y+=p.vy*dt;continue}else if(S.ph=='run'&&!(p.fall>0)){p.fall=.9;p.dive=0}if(nw>D.till||S.u!=p||!LIVE.includes(S.ph))MP.pd=null}
+  const dx=p.nx-p.x,dy=p.ny-p.y,d=hyp(dx,dy);
+  if(ownD(p)){const j=S.joy;go(p,p.x+(j?j.x*6:0),p.y+(j?j.y*6:0),j?p.spd*1.06:0,dt,28);if(d>7){p.x=p.nx;p.y=p.ny}else{const e=1-Math.exp(-.5*dt);p.x+=dx*e;p.y+=dy*e}p.sw=3.5;continue}
+  if(d>5||p.sx===undefined&&S.ph!='pre'){p.sx=1;p.x=p.nx;p.y=p.ny;p.vx=p.nvx;p.vy=p.nvy;continue}
+  // a spring with just enough damping never overshoots; it is softer right after you let go of your man
+  p.sw=Math.min(9,(p.sw||9)+dt*14);const w=S.ph=='dead'?Math.min(8,p.sw):p.sw,ax=w*w*dx+2*w*(p.nvx-p.vx),ay=w*w*dy+2*w*(p.nvy-p.vy),a=hyp(ax,ay),k=a>120?120/a:1;p.vx+=ax*k*dt;p.vy+=ay*k*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}
  if(Array.isArray(m.ev))for(const e of m.ev)if(num(e.i)>MP.last){MP.last=e.i;if(typeof e.e=='string'){const o={...e};if('p'in o)o.p=S.all[o.p]||null;ev.push(o)}}
 }
+// a tap on Hit or Pick moves your man right away instead of waiting for the message to go there and back
+function mpTap(){const u=S.u;if(!MP||!G.poss||!u||u.fall>0||u.stun>0||MP.pd||u.push)return;const at=performance.now(),till=at+700+2000*MP.lat;if(S.ph=='air'&&S.ball&&!(u.leap>0)&&!S.ko)MP.pd={u,k:'leap',at,till};else if(S.ph=='run'&&S.run&&!(u.dive>0)){const R=S.run,dx=R.x+R.vx*.18-u.x,dy=R.y+R.vy*.18-u.y,l=hyp(dx,dy)||1;MP.pd={u,k:'dive',dx:dx/l,dy:dy/l,at,till}}}
 function mpFinish(){const w=G.sc[0]>G.sc[1],n=MP.n,bx=vsBox();MP.over=1;send(1);MP=null;vsOff();SU.ser[w?0:1]++;vsBack();SU.play=0;SU.res=1;SU.seen=performance.now();SU.fs=G.sc.slice();if(SU.on)return olOver(w?'You beat '+n:G.sc[0]==G.sc[1]?'Tie game':n+' wins',G.sc.slice(),bx);home=true;show({});tip('');call('');low();$('bug').hidden=true;$('joy').hidden=true;save.vs=save.vs||[0,0];save.vs[w?0:1]++;store();
  sheet(`<h2>${w?'You beat '+n:n+' wins'}</h2><p>Final score <b>${Math.max(...G.sc)} to ${Math.min(...G.sc)}</b>. ${SU.ser[0]+SU.ser[1]>1?SU.ser[0]==SU.ser[1]?`The series is tied ${SU.ser[0]} to ${SU.ser[1]}.`:`${SU.ser[0]>SU.ser[1]?'You lead':n+' leads'} the series ${Math.max(...SU.ser)} to ${Math.min(...SU.ser)}.`:`You are ${save.vs[0]} and ${save.vs[1]} against friends.`}</p>${bx}<p id="rst" role="status"></p><button class="btn gold" id="rm">Rematch</button><button class="btn b" id="hm">Leave</button>`);$('hm').onclick=()=>{audio();suStop();title()};const t1=performance.now();$('rm').onclick=()=>{if(!SU||performance.now()-t1<900)return;audio();Object.assign(SU,{g:SU.g+1,res:0,md:'',cur:'',ok:0,pk:[],dk:-1,flt:'best',sel:-1,qd:-1,at:performance.now(),key:''});suPub();suDraw()}}
