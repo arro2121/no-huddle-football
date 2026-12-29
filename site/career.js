@@ -107,7 +107,7 @@ const visFull=()=>MODE=='cr'&&!!G.cr&&!G.cr.def&&G.cr.vis>90,visN=()=>G.cr?G.cr.
 // It takes a steady hand: stay on it until it fills, then let go before it fades
 function visLock(a,dt){S.lc=Math.max(0,(S.lc||0)-dt);const off=()=>{S.lock=0;S.lk=Math.max(0,(S.lk||0)-dt*3)};if(!visP||visP.k!='p'||!visW||visG<=.5||S.lc>0)return off();
  const p=spotOf(visW),n_=visN(),v=clamp((n_-91)/8,0,1),R=(n_<91?lerp(.54,.68,clamp((n_-50)/41,0,1)):lerp(.68,.92,v))*(MP?1.5:1);if(Math.abs(p.x)>HX-.3||p.y>109||hyp(a.x-p.x,a.y-p.y)>(S.lock?R*1.3:R))return off();
- if(!S.lock){S.lk=(S.lk||0)+dt/(lerp(.44,.34,v)*(MP?.75:1));if(S.lk<1)return;S.lk=1;S.lock=now;S.lw=lerp(.70,.85,v);try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
+ if(!S.lock){S.lk=(S.lk||0)+dt/(lerp(.44,.34,v)*(MP?.75:1));if(S.lk<1)return;S.lk=1;S.lock=now;S.lw=lerp(.70,.85,v);buzz(12);}
  S.lw-=dt;if(S.lw<=0){S.lc=1.2;S.lk=0;S.lock=0;return}a.x=p.x;a.y=p.y;a.w=visW;a.err=1}
 function throwGold(){const w=visW,p=spotOf(w);S.lock=0;throwTo({x:p.x,y:p.y},0);S.ball.w=w;S.gold=1;save.seen.pm=(save.seen.pm||0)+1;pop('Perfect throw')}
 // keep the landing spot clear for him
@@ -178,7 +178,7 @@ function wrPts(n,t,j){S.hp+=n;if(j)S.op=Math.min(3,S.op+j);if(t)pop(t)}
 const WLV=['Covered','Open','Wide open','Burned him'],WLC=['#ff6a55','#ffd21a','#3dff8a','#7fe9ff'];
 function wrMove(w,dt){const j=S.joy,sp=w.spd*(wrHot()?1.03:1)*(S.bst>0?1.18:1.0)*(w.jam>0?.32:1);S.bst=Math.max(0,S.bst-dt);S.bcd=Math.max(0,S.bcd-dt);wrRelease(w);wrCut(w,dt);if(j){S.wf=1;go(w,clamp(w.x+j.x*6,-HX+.6,HX-.6),Math.min(w.y+j.y*6,108.8),sp*hyp(j.x,j.y),dt,S.bst>0?32:25)}else route(w,dt);
  let m=9;for(const d of S.db)if(!d.fall&&!d.rush){const r=hyp(d.x+d.vx*.18-w.x-w.vx*.18,d.y+d.vy*.18-w.y-w.vy*.18);if(r<m)m=r}S.sep=m;if(S.t>.55)S.op=clamp(S.op+dt*(m>1.9?(1.05+Math.min(2,m-1.9)*.75)*(wrHot()?1.25:1):m<1.45?-1.1:.2),0,3);
- S.lf=Math.max(0,S.lf-dt*2.2);const l=S.op>=2.99?3:S.op|0;if(l>S.lv){S.lf=1;try{navigator.vibrate&&navigator.vibrate(l*8)}catch(e){}if(l==3)roar(.35,.05)}S.lv=l}
+ S.lf=Math.max(0,S.lf-dt*2.2);const l=S.op>=2.99?3:S.op|0;if(l>S.lv){S.lf=1;buzz(l*8);if(l==3)roar(.35,.05)}S.lv=l}
 function wrBurst(){if(S.ph=='pass'&&!(S.bcd>0)){S.bst=.5;S.bcd=3;emit('juke',{})}else if(S.ph=='air')catchTap()}
 // you decide when the ball comes. Call for it now, or hold out for a bigger opening before the pocket breaks down
 function wrCall(){if(S.ph=='pass'&&!S.ask&&S.t>.8&&!S.scr){S.ask=1;S.me.catch=0}}

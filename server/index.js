@@ -174,6 +174,8 @@ export class Lobby extends DurableObject {
     if (m.a === 'top') { this.tell(ws, { me: this.card(this.row(at.id)) }); return this.top(ws) }
     // three bot games set the starting rating, once, before any ranked game. The top tiers have to be earned against people
     if (m.a === 'place') { if (Number.isInteger(m.r)) this.sql.exec('UPDATE players SET r=?, pl=1 WHERE id=? AND pl=0 AND w+l=0', Math.min(1200, Math.max(800, m.r)), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
+    // the player asked for everything about them to be deleted
+    if (m.a === 'forget') { this.sql.exec('DELETE FROM players WHERE id=?', at.id); this.sql.exec('DELETE FROM matches WHERE a=? OR b=?', at.id, at.id); this.tell(ws, { bye: 1 }); ws.serializeAttachment({ gone: 1 }); try { ws.close(4002, 'deleted') } catch (e) {} return this.count() }
     if (m.a === 'name') { this.sql.exec('UPDATE players SET name=? WHERE id=?', newName(), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
   }
   top(ws) { this.tell(ws, { top: this.sql.exec('SELECT name,r,w,l FROM players WHERE w+l>0 ORDER BY r DESC, w DESC LIMIT 25').toArray().map(p => [p.name, Math.round(p.r), p.w, p.l]) }) }
