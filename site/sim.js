@@ -216,11 +216,15 @@ function land(){
 let LDIF=-1;
 const DIFN=['Rookie','Pro','All-Pro'],dif=()=>live2()?1:LDIF>=0?LDIF:typeof save!='undefined'&&save&&save.dif!==undefined?save.dif:DIF0;let DIF0=1;
 // the other coach keeps notes: what you call a lot, he starts to expect
+// they lean toward what you keep doing, so the opposite catches them flat
+const kd_=k=>k=='Run'?0:k=='Short'||k=='Medium'||k=='Deep'?1:-1;
+function foolish(P){const t=G.tend||{},a=t.Run||0,b=(t.Short||0)+(t.Medium||0)+(t.Deep||0),k=kd_(P.k);return a+b>2&&(k==1&&a>b*2.2||k==0&&b>a*4.5||P.k=='Deep'&&(t.Short||0)>(a+b)*.55)}
+const seenN=P=>(G.last5||[]).filter(x=>x==P.n).length;
 function note(P){const t=G.tend=G.tend||{},h=G.last5=G.last5||[];for(const k in t)t[k]*=.86;t[P.k]=(t[P.k]||0)+1;const n=h.filter(x=>x==P.n).length;h.push(P.n);if(h.length>5)h.shift();return n}
-function snap(){const P=S.play;S.t=0;S.read=0;
+function snap(){const P=S.play;S.t=0;S.read=0;if(typeof rwKeep=='function')rwKeep();
  if(refsOn()){const R=Math.random(),k=pace();if(R<(G.poss?.022:.009)*k&&flagOn('False start','o',{y:5,x:rnd(-3,3),fy:G.los})){S.ph='pass';for(const p of S.all)p.vx=p.vy=0;return end('pen',G.los,{})}
   if(R>1-(G.poss?.012:.05)*k&&S.dl.some(d=>!d.gone)&&flagOn('Offside','d',{y:5,free:1,x:rnd(-3,3),fy:G.los})){const d=S.dl.filter(d=>!d.gone)[0];d.y-=.9;d.beat-=.7}}
-if(!G.poss&&!live2()&&!G.pat){const n=note(P);if(n&&Math.random()<.3+n*.25+S.de*.2){S.read=1;S.lag*=.62;S.dl.forEach(d=>d.beat-=.35);emit('knew')}}
+if(!G.poss&&!live2()&&!G.pat){const f=foolish(P),n=note(P);if(f&&!n){S.lag*=1.3;S.dl.forEach(d=>d.beat+=.25);emit('fool')}if(n&&Math.random()<.3+n*.25+S.de*.2){S.read=1;S.lag*=.62;S.dl.forEach(d=>d.beat-=.35);emit('knew')}}
  // against a real person, a drawn or changed play works best as a surprise: from the third time on, the defense reads it quicker
  if(!G.poss&&live2()&&(P.my||P.hi!==undefined)){const c=MP.pc=MP.pc||{},k=!P.r?(P.t||'')+Math.round((P.run||P.qx||0)/4):P.f+P.r.map(r=>r[r.length-1].map(v=>Math.round(v/5))),n=c[k]=(c[k]||0)+1;if(n>2){S.lag*=Math.max(.4,1-.2*(n-2));S.dl.forEach(d=>d.beat-=.12*Math.min(3,n-2));if(typeof pop=='function')pop('They know this one')}}
  if(P.fl||P.tp!==undefined){const o=live2()?MP:G,n=o.trk=(o.trk||0)+1;S.old=n>1?1:0;if(n>1){S.lag*=.45;S.dl.forEach(d=>d.beat-=P.fl?1.7:.95)}else S.dl.forEach(d=>d.beat+=P.fl?-.25:-.2)}else S.old=0;if(P.fl)S.qy=G.los-5;
@@ -439,7 +443,7 @@ function kicking(dt){
 }
 // Kickoffs. The ball is already in the air when we join it; then it is a live return with real blocking.
 // Returns. G.ko is 1 for a kickoff and 2 for a punt already in the air; the K values say where that punt is and where it comes down.
-const KP=['kx','ky','kz','kT','ksx','ksy','kl'];
+const KP=['rw','last5','tend','kx','ky','kz','kT','ksx','ksy','kl'];
 function koLine(){const pt=G.ko==2;G.ko=0;G.los=6;G.first=100;G.down=1;lineup(PLAY0,'c3');const mine=!G.poss,R=S.wr[0];S.ko=pt?2:1;S.ph='air';S.type='lob';S.qb.role='wr';S.lane=0;S.fair=0;
  const B=[...S.ol,S.qb,S.wr[3],S.wr[1],S.wr[2]],bx=[-13,-6.5,0,6.5,13,-4,4,-10,10],by=[31,29,28,29,31,18,18,22,22],V=pt?G.kl-6:65;
  const tx=pt?G.kx:rnd(-8,8),ty=pt?G.ky:rnd(-5,9),T=pt?Math.max(1.1,G.kT):3;
