@@ -36,7 +36,9 @@ const PLAYS=[ // each route is [yards outward, yards downfield]; pa fakes a run 
  {n:'Over',k:'Medium',f:'left',r:[[[0,16],[0,40]],[[0,9],[-20,17]],[[0,4],[-15,6]],[[0,14],[-1,12]]]},
  {n:'Fake slide',k:'Medium',f:'ace',pa:1,r:[[[0,13],[3,11]],[[4,-1],[12,2]],[[0,7],[-20,12]],[[0,16],[-12,30]]]},
  {n:'Slant and go',k:'Deep',f:'spread',r:[[[0,3],[-4,7],[0,42]],[[0,6],[-1,5]],[[0,12],[-8,30]],[[0,3],[-4,7],[0,42]]]},
- {n:'Deep crossers',k:'Deep',f:'stack',r:[[[0,18],[-20,26]],[[0,3],[-14,5]],[[0,12],[3,40]],[[0,14],[-18,18]]]}
+ {n:'Deep crossers',k:'Deep',f:'stack',r:[[[0,18],[-20,26]],[[0,3],[-14,5]],[[0,12],[3,40]],[[0,14],[-18,18]]]},
+ // quarterback runs built for the middle of the line
+ {n:'QB sneak',k:'Run',f:'tight',qbd:1,snk:1,qx:0,path:[[0,-1],[0,2],[0,5]]},{n:'QB power',k:'Run',f:'gun',qbd:1,led:1,qx:1.6,path:[[.4,-4],[1.7,0],[1.2,11]]}
 ];
 // Trick plays. by = that receiver takes the handoff, fl = flea flicker, fk = lined up to kick, path = how the runner is drawn
 const TRK=[
@@ -67,7 +69,7 @@ function man(team,role,x,y,spd,o){return{team,role,x,y,vx:0,vy:0,spd,h:team?Math
 function lineup(play,cov){
  const L=G.los,hard=G.hd!==undefined?G.hd:live2()?(G.lv-1)/9:clamp((G.lv-1)/9*.75+DH[dif()],0,1),mine=G.poss==0,X=live2()?0:EDGE[dif()];S.X=X;
  const oe=mine?0:.06+.94*hard,de=mine?hard:.3; // how good each side is
- Object.assign(S,{ph:'pre',cad:0,cdn:0,cw:0,got:0,mesh:0,rk:0,sp:null,tt:undefined,rd_:0,pl:0,hr_:null,pit:0,mate:null,pf:null,key:null,mk:(S&&S.mk||0)+1,bob:0,lk:0,lw:0,wf:0,lc:0,spin:0,hurd:0,vm:0,gold:0,gt:0,gz:0,lock:0,flag:null,pen:null,t:0,ball:null,run:null,res:null,focus:1,moves:2+(hard>.4),fat:0,ft:0,mcd:0,aim:null,safe:0,steer:0,burst:0,rb:0,pump:1,joy:null,k:null,qbT:0,why:'',oe,de,tell:null,tk:0,gap:rnd()<.5?-1:1,gapT:.9,big:0,loose:null,hot:0,wob:0,scr:0,ko:0,thr:0,wrap:null,stiff:null,brk:0,vt:0,vs:0,as:0,rn:undefined,sv:null,cst:'',qy:G.los-8.2});
+ Object.assign(S,{ph:'pre',cad:0,cdn:0,cw:0,got:0,mesh:0,rk:0,sp:null,tt:undefined,rd_:0,pl:0,hr_:null,pit:0,mate:null,pf:null,key:null,mk:(S&&S.mk||0)+1,bob:0,lk:0,lw:0,wf:0,lc:0,spin:0,hurd:0,vm:0,gold:0,gt:0,gz:0,lock:0,flag:null,pen:null,t:0,ball:null,run:null,res:null,focus:1,moves:2+(hard>.4),fat:0,ft:0,mcd:0,aim:null,safe:0,steer:0,burst:0,rb:0,pump:1,joy:null,k:null,qbT:0,why:'',oe,de,tell:null,tk:0,gap:rnd()<.5?-1:1,gapT:.9,big:0,loose:null,hot:0,wob:0,scr:0,gut:0,sfd:0,ko:0,thr:0,wrap:null,stiff:null,brk:0,vt:0,vs:0,as:0,rn:undefined,sv:null,cst:'',qy:G.los-8.2});
  S.play=play||S.play;if(cov)S.call=cov;const P=S.play,run=P.run!==undefined,c=S.call;
  const ws=mine?8+up('legs')*.28:lerp(8.1,8.8,hard)+X*KN.ws;
  S.qb=man(0,'qb',0,L-5,5.2,{tx:0});
@@ -91,6 +93,7 @@ function lineup(play,cov){
  S.off=[S.qb,...S.ol,...S.wr];S.def=[...S.dl,...S.db];S.all=[...S.off,...S.def];S.u=mine&&!live2()?null:lb[0];
  if(!mine&&!live2()&&S.pu>=0&&S.def[S.pu])S.u=S.def[S.pu];S.me=null;S.cbT=undefined;if(MODE=='cr'&&G.cr&&G.poss&&G.cr.def)crLine();else if(MODE=='cr'&&G.cr&&!G.poss&&G.cr.pos=='WR')crLineW();
  if(tp!==undefined){S.qb.x=S.tq[0];S.qb.y=L-S.tq[1];S.qy=L-6.2;S.wr[1].bk=1}
+ if(P.snk)S.qb.y=L-1.75;
  if(P.rpo)S.key=S.db[P.run>0?4:3];
  if(P.fk){const pt=P.fk=='punt';S.qb.y=L-(pt?12:7.2);S.qy=S.qb.y+.6;if(fooled()){if(pt){sf.x=0;sf.y=Math.min(107,L+36);sf.z=[0,L+30,12];sf.deep=1;cb[2].y=Math.min(106,L+13);S.dl.forEach(d=>d.beat+=.7)}else{lb.forEach(b=>b.y=L+2);sf.y=Math.min(106,L+5);cb[2].y=Math.min(106,L+2.4);S.lag*=1.35}}}
  // a defense that never gets to huddle is a step slow, and so are your legs
@@ -238,6 +241,9 @@ function pitchOk(){const P=S.play,w=S.mate;if(!P||S.pit||!w||w.fall>0||w.gone||S
 function pitch(){const c=pitchOk();if(!c)return 0;const w=S.mate,L=G.los;S.pit=1;S.pf={t:S.t,d:.3,c};for(const d of S.def)if(d.wr){d.wr=0;d.push=0;d.stun=.55}S.wrap=null;S.scr=0;S.stiff=null;let n=9;for(const d of S.def)if(!(d.fall>0)){n=Math.min(n,hyp(d.x-w.x,d.y-w.y));if(hyp(d.x-c.x,d.y-c.y)<2.9&&!d.stun)d.stun=.75}if(n<1.15&&Math.random()<.4){S.rb=0;fumble(w,0,-1);return 1}S.run=w;S.ph='run';S.rb=w.y<L?1:0;S.grace=.22;S.think=0;S.steer=0;w.catch=.24;S.cst='';if(live2())pickNear(w.x,w.y+4);emit('pitch',{});return 1}
 function scramble(){const q=S.qb;if(S.mesh)return rpoGive();if(flBusy())return;if(G.poss&&S.cbT!==undefined)return;if(S.ph!='pass'||S.scr)return;S.scr=1;if(S.play.qbd)for(const d of S.dl)d.beat+=1.2;S.sct=S.t;S.aim=null;S.tell=null;q.spd=G.poss?lerp(7,8,S.oe):7.6+up('legs')*.25;for(const d of S.dl)d.beat=Math.min(d.beat,S.t+rnd(.8,1.9));emit('scr')}
 function throwRun(w){const q=S.qb;if(S.ph!='pass'||!S.scr||q.y>G.los)return;const d=hyp(w.x-q.x,w.y-q.y);S.type=d<13?'bullet':d<28?'touch':'lob';const c=lead(w,airT(d));S.qy=q.y;q.tx=q.x;S.scr=0;throwTo({x:clamp(c.x,-HX+.4,HX-.4),y:Math.min(c.y,109)},.55+d*.032*(pressure()<2.5?1.5:1))}
+// he turns it up the middle: the line stops protecting and opens a lane, so a man who is still blocked can only reach for him
+function gutRun(){const q=S.qb,v=S.sv,L=G.los;if(G.poss||!v)return;if(S.gut){if(v.y<-.2||Math.abs(q.x)>6.2)S.gut=0;return}
+ if(v.y<.35||Math.abs(q.x)>4.6||q.y<L-9.5)return;S.gut=1;S.gx=clamp(q.x+v.x/v.y*Math.max(0,L-q.y)*.6,-3.6,3.6);for(const d of S.dl){d.gb=0;if(d.ol&&S.t<d.beat)d.beat=Math.max(d.beat,S.t+rnd(1,1.8)-S.de*.35+up('line')*.05)}}
 function qbSlide(){if(S.ph=='run'&&S.run==S.qb)end('tackle',S.run.y,{p:null,slide:1})}
 function aiScr(dt){const q=S.qb;S.think=(S.think||0)-dt;if(S.think>0)return;S.think=.14;let bv=-99,bs=0;for(const s of[-1,-.5,0,.5,1]){const x=q.x+s*5,y=q.y+4*(1-.5*Math.abs(s));let m=9;for(const d of S.def){if(d.fall||d.stun>0||engaged(d)&&d.push)continue;m=Math.min(m,hyp(d.x+d.vx*.3-x,d.y+d.vy*.3-y))}const v=Math.min(m,5)-(Math.abs(x)>HX-1.5?5:0)-Math.abs(s)*.4;if(v>bv){bv=v;bs=s}}S.sv={x:bs,y:1-.55*Math.abs(bs)}}
 const slide=d=>{if(S.ph=='pass')S.qb.tx=clamp(S.qb.x+d*3.2,-8,8)};
@@ -292,7 +298,8 @@ function step_(dt){
  if(S.ph=='ret'||S.ph=='loose')return chaos(dt);
  if(S.ko&&(S.ph=='air'||S.ph=='run')){koStep(dt);return apart(S.run,null)}
  if(S.ph=='kick')return kicking(dt);
- if(S.ph=='pass'&&S.scr){const v=S.sv||{x:0,y:.9};go(q,q.x+v.x*6,Math.max(L-15,q.y+v.y*6),q.spd*Math.min(1,hyp(v.x,v.y)*1.1),dt,24);if(Math.abs(q.x)>HX)return end('oob',q.y);
+ if(S.ph=='pass'&&S.scr){const v=S.sv||{x:0,y:.9};S.sv=v;gutRun();go(q,q.x+v.x*6,Math.max(L-15,q.y+v.y*6),q.spd*Math.min(1,hyp(v.x,v.y)*1.1),dt,24);if(Math.abs(q.x)>HX)return end('oob',q.y);
+  if(q.y>L-.2&&S.play.snk&&!S.sfd){S.sfd=1;if(Math.random()<.09+S.de*.12+(S.call=='stuff'?.16:0)){let n=null,m=2.6;for(const d of S.def){const r=hyp(d.x-q.x,d.y-q.y);if(!d.gone&&!(d.fall>0)&&r<m){m=r;n=d}}if(n)return end('tackle',q.y+rnd(-.1,.7),{p:n})}}
   if(q.y>L+.3){S.ph='run';S.run=q;S.rb=0;S.grace=.12;S.think=0;q.catch=0;if(G.poss||live2())pickNear(q.x,q.y+3);emit('cross')}}
  else if(q==R);
  else if(S.ph=='pass'&&S.play.tp!==undefined&&!(S.got&&S.t>S.got+1.6)){const h=S.wr[1];if(!S.got){go(q,h.x+.4*Math.sign(q.x-h.x||1),h.y+.2,8,dt,34);if(hyp(q.x-h.x,q.y-h.y)<1.05||S.t>2.4){S.got=S.t;S.pf={t:S.t,d:.14};q.tx=S.play.roll||0}}else go(q,q.tx,S.qy,6.6,dt,28)}
@@ -309,6 +316,7 @@ function step_(dt){
   else if(S.play.fl&&w.i==1&&S.ph=='pass'){const s=w.x0<0?-1:1;if(S.t<FT[0])go(w,q.x+s*.45,q.y+.62,6,dt,30);else if(S.t<FT[1])go(w,s*.7,L-2.1,6.2,dt,26);else if(S.t<FT[3])go(w,w.x,w.y,0,dt,26);else go(w,s*2.3,L-3.4,4.5,dt,22);if(S.t>FT[0])S.qy=L-7.7}
   else if(w.role=='rb'&&S.ph=='hand'){const D=S.play.draw?1:.42;if(S.t<D*.6)go(w,w.x,w.y,0,dt);else go(w,q.x+(S.play.run>0?-.5:.5),q.y+.2,6,dt,30);if(S.t>D){S.pf={t:S.t,d:.11};start(w,.9);w.catch=0;S.grace=.05}}
   else if(S.ph=='hand'&&w.bt)go(w,lerp(w.bt.x,S.wr[1].x,.2),w.bt.y-.5,w.spd,dt,24);
+  else if(S.ph=='pass'&&S.play.led&&w.i==1&&S.scr){const t=S.db[S.gx>0?4:3];go(w,lerp(t.x,q.x,.25),Math.min(t.y-.7,Math.max(q.y+2.6,L-1)),w.spd,dt,30);w.blk=t}
   else if(S.ph=='pass'&&w==S.me&&!G.poss)wrMove(w,dt);
   else if(S.ph=='pass'||S.ph=='hand')route(w,dt);
   else if(S.ph=='air'){if(w==b.w&&w==S.me&&S.joy)go(w,clamp(w.x+S.joy.x*6,-HX+.3,HX-.3),Math.min(w.y+S.joy.y*6,109.6),w.spd*1.08*hyp(S.joy.x,S.joy.y),dt,30),reachBall(w,dt);else if(w==b.w){const d=hyp(b.tx-w.x,b.ty-w.y),tl=Math.max(.08,b.T-b.t);go(w,b.tx,b.ty,Math.min(w.spd*1.06,d/tl+.6),dt,34)}else route(w,dt)}
@@ -316,7 +324,7 @@ function step_(dt){
   else if(!cele(w))go(w,w.x,w.y,0,dt)}
  R=S.run; // a handoff may just have happened
  // ---- lines ----
- const live=S.ph=='pass'||S.ph=='air'||S.ph=='hand',runBlk=S.ph=='run'&&S.rb;
+ const live=S.ph=='pass'||S.ph=='air'||S.ph=='hand',runBlk=S.ph=='run'&&(S.rb||S.gut),gut=S.gut&&S.ph=='pass';
  for(const o of S.ol)o.push=0;
  for(const d of[...S.dl,...S.db.filter(d=>d.rush)]){const ol=d.ol||(d==S.db[3]?S.ol[2]:null);
   if(runBlk){if(d.ol){if(engaged(d)){const rx=clamp(R.x-d.x,-1,1);d.x+=((Math.abs(R.x-d.x)<1.5&&R.y<d.y+.5?-Math.sign(R.x-d.x||1)*.55:rx*(G.poss?.3:lerp(.25,.6,S.de))))*dt;d.y+=(G.poss?.8:lerp(1.15,.75,S.de))*dt;d.vx=d.vy=0;d.push=1;go(ol,d.x-rx*.2,d.y-1.02,5.5,dt,30);ol.push=1}else d.push=0}continue}
@@ -324,17 +332,19 @@ function step_(dt){
   const dx=q.x-d.x,dy=q.y-d.y,r=hyp(dx,dy)||1;
   if(d==u&&S.joy&&!(ol&&S.t<d.beat&&d.hit)){go(d,d.x+S.joy.x*6,d.y+S.joy.y*6,d.spd*1.06,dt,26);d.push=0}
   else if(d.rush&&d.y>L+1&&!d.hit)go(d,ol?ol.x:d.x*.9+1.5,L,d.spd,dt);
+  else if(gut&&S.t<d.beat&&ol){d.hit=1;d.push=1;const s=Math.sign(d.x-S.gx)||1,w=Math.abs(d.x-S.gx);if(w<1.75)d.x+=s*lerp(1.75,1.25,S.de)*dt;d.y+=.45*dt;d.vx=d.vy=0;go(ol,d.x-s*.72,d.y-.72,6,dt,32);ol.push=1;
+   if(r<1&&!d.gb&&q.y<L+.3){d.gb=1;if(Math.random()<lerp(.16,.30,S.de))return end('sack',q.y,{p:d});q.vx*=.72;q.vy*=.72}continue}
   else if(S.t<d.beat&&ol){d.hit=1;if(S.mesh||S.play.fl&&S.t<FT[1])d.y+=.75*dt;else{d.x+=dx/r*.85*dt;d.y+=dy/r*.85*dt}d.vx=d.vy=0;d.push=1}
   else{d.hit=1;d.push=0;go(d,q.x,q.y,d.spd,dt,13)}
   if(ol&&S.ph!='hand'||d.push&&ol){const k=S.t<d.beat?1.02:.5;go(ol,d.x+dx/r*k,d.y+dy/r*k,S.t<d.beat?5.5:2.4,dt,30);if(S.t<d.beat)ol.push=1}
   if(S.ph=='pass'&&r<1.05&&!(S.play.qbd&&ol&&S.t<d.beat))return end('sack',q.y,{p:d})}
- const free=S.ol[2];if(runBlk||S.ph=='hand'){const t=free.bt||S.db[S.play.run>0?4:3];if(!free.push){const Q=R||S.wr[1];go(free,lerp(t.x,Q.x,.25),lerp(t.y-.6,Q.y,.18),6,dt,24);free.blk=t}}
- for(const o of S.ol)if(!o.push&&!cele(o)&&!(o==free&&(runBlk||S.ph=='hand')))go(o,o.x,live?L-2.2:o.y+(runBlk?2:0),3,dt);
+ const free=S.ol[2];if(runBlk||S.ph=='hand'||gut){const t=free.bt||S.db[(gut?S.gx:S.play.run)>0?4:3];if(!free.push){const Q=R||(gut?q:S.wr[1]);go(free,lerp(t.x,Q.x,.25),lerp(t.y-.6,Q.y,.18),6,dt,24);free.blk=t}}
+ for(const o of S.ol)if(!o.push&&!cele(o)&&!(o==free&&(runBlk||S.ph=='hand'||gut)))go(o,o.x,live?L-2.2:o.y+(runBlk?2:0),3,dt);
  // ---- coverage ----
  for(const d of S.db){if(d.stun>0){go(d,d.x,d.y,0,dt,9);continue}if(d.rush&&live)continue;
   if(!live)continue;
   if(d==u&&S.joy){go(d,d.x+S.joy.x*6,d.y+S.joy.y*6,d.spd*(S.tk>0?1.22:1.07),dt,28);if(S.scr&&S.ph=='pass'&&hyp(d.x-q.x,d.y-q.y)<1.25)return end('sack',q.y,{p:d});continue}
-  if(S.scr&&S.ph=='pass'&&(d.role=='lb'||q.y>L-2.6&&hyp(d.x-q.x,d.y-q.y)<13)&&S.t>S.sct+lerp(1,.6,S.oe||0)){const late=S.t-S.sct>2.6;go(d,q.x+q.vx*.3,late?q.y:Math.max(q.y+1.2,L+4.5),d.spd*(late?1:.8),dt,16);if(hyp(d.x-q.x,d.y-q.y)<.95)return end('sack',q.y,{p:d});continue}
+  if(S.scr&&S.ph=='pass'&&(d.role=='lb'||q.y>L-2.6&&hyp(d.x-q.x,d.y-q.y)<13)&&S.t>S.sct+(gut?S.play.snk?.12:lerp(.45,.22,S.de)+(S.play.led?.2:0):lerp(1,.6,S.oe||0))){const late=S.t-S.sct>2.6;go(d,q.x+q.vx*.3,late?q.y:Math.max(q.y+1.2,L+(gut?S.play.snk?.9:1.7:4.5)),d.spd*(late?1:.8),dt,16);if(hyp(d.x-q.x,d.y-q.y)<.95)return end('sack',q.y,{p:d});continue}
   if(d.bite>0&&S.ph=='pass'){go(d,d.bx,d.by,d.spd,dt,20);continue}
   if(S.ph=='hand'){if(S.play.by>=0){if(d.role!='cb')go(d,d.x-Math.sign(S.play.run)*3,Math.max(L+2.2,d.y-1),d.spd*.62,dt)}else if(S.play.st){if(S.t<.95)go(d,d.x,d.y+3,4.2,dt)}else if(S.t>.55&&(d.role=='lb'||S.call=='stuff'))go(d,S.wr[1].x+S.play.run*.4,L+1.5,d.spd*(G.poss?.4:.7),dt);else if(d.m!==undefined)go(d,S.wr[d.m].x,Math.max(d.y,L+3),3,dt);continue}
   if(S.ph=='air'){d.re-=dt;if(d.re<0){const r=hyp(b.tx-d.x,b.ty-d.y);if(r<d.spd*(b.T-b.t)+5){go(d,b.tx,b.ty+.5,d.spd*1.03,dt,22);continue}}}
@@ -366,7 +376,7 @@ function carry(dt){
  else{const edge=R.x>HX-2?-.35:R.x<-HX+2?.35:0,lane=S.rb&&R.y<L+.5?clamp(((S.play.run!==undefined?S.play.run:S.play.qx?S.play.qx*1.4:R.x)-R.x)/4,-1,1):0,sx=vh!==null&&(Math.abs(S.steer)<.1||Math.abs(S.steer-vh)<.8)?Math.abs(S.steer)<.1?vh||.001:lerp(S.steer,vh,.45):(Math.abs(S.steer)>.1&&(G.poss==0||!lane)?S.steer:0)||(R.y<L-1.2?lane:0)||(S.ko&&S.lane&&R.y<S.ky+13?clamp((laneX()-R.x)/5,-.8,.8):0)||vision(R)||edge;go(R,R.x+sx*9,R.y+9*(1-(lane&&Math.abs(S.play.run)>5?.75:.35)*Math.abs(sx)),sp,dt,26)}
  if(R.y>=100)return end('td',100);if(Math.abs(R.x)>HX)return end('oob',R.y);
  for(const d of S.def){if(d.fall>0||d.wr)continue;if(d.stun>0){if(d.role=='dl')go(d,d.x,d.y,0,dt);continue}
-  const r=hyp(R.x-d.x,R.y-d.y),held=S.rb&&engaged(d),t=Math.min(1.3,r/d.spd*.75);let v=d.spd*(G.poss?1+S.oe*.07:1)*(ol?.98:1),reach=held?(G.poss?lerp(.70,.62,S.oe):lerp(.58,.74,S.de))*(ol?.70:1):ol?1.2:1.3;
+  const r=hyp(R.x-d.x,R.y-d.y),held=(S.rb||S.gut)&&engaged(d),t=Math.min(1.3,r/d.spd*.75);let v=d.spd*(G.poss?1+S.oe*.07:1)*(ol?.98:1),reach=held?(G.poss?lerp(.70,.62,S.oe):lerp(.58,.74,S.de))*(ol?.70:1):ol?1.2:1.3;
   for(const w of S.ko?S.off:[...S.wr,S.ol[2]])if(w!=R&&w.blk==d&&hyp(w.x-d.x,w.y-d.y)<1.35){v*=ol?.18:.3;w.push=1;if(d!=u)reach=ol?.58:.82}
   if(d.dive>0){d.dive-=dt;{const e=1-Math.exp(-dt*20);d.vx+=(d.dx*13-d.vx)*e;d.vy+=(d.dy*13-d.vy)*e}d.x+=d.vx*dt;d.y+=d.vy*dt;reach=1.65;if(d.dive<=0){d.dive=0;d.fall=1;d.stun=1.1;continue}}
   else if(held);

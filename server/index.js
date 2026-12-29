@@ -8,6 +8,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url), m = /^\/(room|match)\/([BCDFGHJKMNPQRTVWXZ2-9]{5}|[a-f0-9]{32})$/.exec(url.pathname), online = url.pathname === '/online';
     if (url.pathname === '/report' || url.pathname.startsWith('/reports/')) return reports(req, env, url);
+    if (url.pathname === '/me') return mine(req);
     if (!online && (!m || (m[1] === 'match') !== (m[2].length === 32))) return env.ASSETS.fetch(req);
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('This address is only for live games.', { status: 426 });
     let from = ''; try { from = new URL(req.headers.get('Origin')).host } catch (e) {}
@@ -15,6 +16,19 @@ export default {
     return online ? env.LOBBY.get(env.LOBBY.idFromName('main')).fetch(req) : env.ROOMS.get(env.ROOMS.idFromName(m[2])).fetch(req);
   }
 };
+
+// Browsers can wipe what a page has saved after a week away, and the rating would be lost with it. The player's own random code is
+// therefore also kept in a cookie that only this site can read, and handed back to the game when its own copy is missing.
+const CODE = /^[a-f0-9]{32}$/;
+async function mine(req) {
+  const H = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json', Vary: 'Cookie' }, no = s => new Response('{}', { status: s, headers: H });
+  const site = req.headers.get('Sec-Fetch-Site'); if (site ? site !== 'same-origin' : req.headers.get('X-Game') !== '1') return no(403);
+  const set = (k, age) => ({ ...H, 'Set-Cookie': `nhk=${k}; Path=/me; Max-Age=${age}; Secure; HttpOnly; SameSite=Strict` });
+  if (req.method === 'DELETE') return new Response('{}', { headers: set('', 0) });
+  if (req.method === 'POST') { const k = (await req.text()).slice(0, 40); return CODE.test(k) ? new Response('{}', { headers: set(k, 34560000) }) : no(400) }
+  const k = (/(?:^|;\s*)nhk=([a-f0-9]{32})(?:;|$)/.exec(req.headers.get('Cookie') || '') || [])[1];
+  return new Response(JSON.stringify(k ? { k } : {}), { headers: H });
+}
 
 // Bug reports. Players can only send. Reading needs a private key: only its SHA-256 is kept in settings, and with none set nobody can read.
 const OPEN = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST', 'Cache-Control': 'no-store' };
@@ -113,7 +127,8 @@ export class Room extends DurableObject {
     if (i >= 0) {
       const d = res[i][0] - res[i][1];
       if (d < 0) return this.settle(1 - i);
-      if (!L[1 - i]) return this.settle(L[i] ? (d > 0 ? i : .5) : null);
+      // the other phone left without a word, so the one score we have stands, even if this phone has closed the game since
+      if (!L[1 - i]) return this.settle(d > 0 ? i : .5);
       if (S.get('wait')) return this.settle(d > 0 ? i : .5);
       await this.ctx.storage.put('wait', 1); return this.ctx.storage.setAlarm(Date.now() + 20000);
     }
@@ -140,6 +155,7 @@ export class Lobby extends DurableObject {
     super(ctx, env); this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, name TEXT NOT NULL, r REAL NOT NULL, w INT NOT NULL, l INT NOT NULL, t INT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, t INT NOT NULL, win REAL)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS bots(id TEXT PRIMARY KEY, p TEXT NOT NULL, t INT NOT NULL)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS byr ON players(r DESC)');
     if (!this.sql.exec('PRAGMA table_info(players)').toArray().some(c => c.name === 'pl')) this.sql.exec('ALTER TABLE players ADD COLUMN pl INT NOT NULL DEFAULT 0');
   }
@@ -174,8 +190,23 @@ export class Lobby extends DurableObject {
     if (m.a === 'top') { this.tell(ws, { me: this.card(this.row(at.id)) }); return this.top(ws) }
     // three bot games set the starting rating, once, before any ranked game. The top tiers have to be earned against people
     if (m.a === 'place') { if (Number.isInteger(m.r)) this.sql.exec('UPDATE players SET r=?, pl=1 WHERE id=? AND pl=0 AND w+l=0', Math.min(1200, Math.max(800, m.r)), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
+    // a game against a bot, sent again until we answer, so it is counted once by its own number. Bots can carry a player to 1200 and no further
+    if (m.a === 'bot') {
+      if (!/^[a-f0-9]{16}$/.test(m.i) || !Number.isInteger(m.r) || ![0, .5, 1].includes(m.s)) return;
+      const p = this.row(at.id); if (!p) return; let d = 0; const id = at.id.slice(0, 12) + m.i;
+      this.sql.exec('DELETE FROM bots WHERE t<?', now - 14 * 864e5);
+      const n = this.sql.exec('SELECT COUNT(*) c FROM bots WHERE p=? AND t>?', p.id, now - 864e5).one().c;
+      if (!this.sql.exec('SELECT id FROM bots WHERE id=?', id).toArray().length) {
+        this.sql.exec('INSERT INTO bots VALUES(?,?,?)', id, p.id, now);
+        if (n < 60 && p.r < 1200) {
+          const b = Math.min(1700, Math.max(700, m.r)), x = Math.min(1200, Math.max(100, p.r + 24 * (m.s - 1 / (1 + 10 ** ((b - p.r) / 400)))));
+          this.sql.exec('UPDATE players SET r=?, pl=1, t=? WHERE id=?', x, now, p.id); d = Math.round(x) - Math.round(p.r);
+        }
+      }
+      return this.tell(ws, { me: this.card(this.row(p.id)), bk: m.i, d });
+    }
     // the player asked for everything about them to be deleted
-    if (m.a === 'forget') { this.sql.exec('DELETE FROM players WHERE id=?', at.id); this.sql.exec('DELETE FROM matches WHERE a=? OR b=?', at.id, at.id); this.tell(ws, { bye: 1 }); ws.serializeAttachment({ gone: 1 }); try { ws.close(4002, 'deleted') } catch (e) {} return this.count() }
+    if (m.a === 'forget') { this.sql.exec('DELETE FROM players WHERE id=?', at.id); this.sql.exec('DELETE FROM matches WHERE a=? OR b=?', at.id, at.id); this.sql.exec('DELETE FROM bots WHERE p=?', at.id); this.tell(ws, { bye: 1 }); ws.serializeAttachment({ gone: 1 }); try { ws.close(4002, 'deleted') } catch (e) {} return this.count() }
     if (m.a === 'name') { this.sql.exec('UPDATE players SET name=? WHERE id=?', newName(), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
   }
   top(ws) { this.tell(ws, { top: this.sql.exec('SELECT name,r,w,l FROM players WHERE w+l>0 ORDER BY r DESC, w DESC LIMIT 25').toArray().map(p => [p.name, Math.round(p.r), p.w, p.l]) }) }
@@ -201,6 +232,8 @@ export class Lobby extends DurableObject {
     const d = counts ? [K(a) * (s - ex), K(b) * (ex - s)] : [0, 0];
     this.sql.exec('UPDATE matches SET win=? WHERE id=?', win, id);
     if (counts) [a, b].forEach((p, i) => { const x = i ? 1 - s : s; this.sql.exec('UPDATE players SET r=MAX(100,r+?), w=w+?, l=l+?, t=? WHERE id=?', d[i], x === 1 ? 1 : 0, x === 0 ? 1 : 0, Date.now(), p.id) });
+    // anyone already back on the rankings page sees the new number there too
+    for (const w of this.live()) { const id = this.at(w).id; if (id === a.id || id === b.id) { this.tell(w, { me: this.card(this.row(id)) }); this.top(w) } }
     return [a, b].map((p, i) => { const x = i ? 1 - s : s, c = this.card(this.row(p.id)); return { win: x, d: c.r - Math.round(p.r), same: counts ? 0 : 1, me: c } });
   }
   webSocketClose(ws, code) { this.rate.delete(ws); ws.serializeAttachment({ gone: 1 }); try { ws.close(code >= 3000 && code < 5000 ? code : 1000) } catch (e) {} this.count() }
