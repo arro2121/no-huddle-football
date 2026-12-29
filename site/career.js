@@ -109,7 +109,7 @@ function visLock(a,dt){S.lc=Math.max(0,(S.lc||0)-dt);const off=()=>{S.lock=0;S.l
  const p=spotOf(visW),n_=visN(),v=clamp((n_-91)/8,0,1),R=(n_<91?lerp(.54,.68,clamp((n_-50)/41,0,1)):lerp(.68,.92,v))*(MP?1.5:1);if(Math.abs(p.x)>HX-.3||p.y>109||hyp(a.x-p.x,a.y-p.y)>(S.lock?R*1.3:R))return off();
  if(!S.lock){S.lk=(S.lk||0)+dt/(lerp(.44,.34,v)*(MP?.75:1));if(S.lk<1)return;S.lk=1;S.lock=now;S.lw=lerp(.70,.85,v);buzz(12);}
  S.lw-=dt;if(S.lw<=0){S.lc=1.2;S.lk=0;S.lock=0;return}a.x=p.x;a.y=p.y;a.w=visW;a.err=1}
-function throwGold(){const w=visW,p=spotOf(w);S.lock=0;throwTo({x:p.x,y:p.y},0);S.ball.w=w;S.gold=1;save.seen.pm=(save.seen.pm||0)+1;pop('Perfect throw')}
+function throwGold(){if(flBusy()){S.aim=null;S.lock=0;S.lk=0;pop('Wait for the pitch');return}const w=visW,p=spotOf(w);S.lock=0;throwTo({x:p.x,y:p.y},0);S.ball.w=w;S.gold=1;save.seen.pm=(save.seen.pm||0)+1;pop('Perfect throw')}
 // keep the landing spot clear for him
 function goldRoom(){const b=S.ball;if(!S.gold||S.ph!='air'||b.jq!=2)return;for(const d of S.db){const dx=d.x-b.tx,dy=d.y-b.ty,l=hyp(dx,dy)||.01;if(l<2.1){const k=(2.1-l)*.10/l;d.x+=dx*k;d.y+=dy*k}}}
 // ---- the show: a streak behind the ball, a burst when he pulls it in ----
