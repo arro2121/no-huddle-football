@@ -54,7 +54,7 @@ function tvBuild(){const c=document.createElement('canvas');c.width=768;c.height
 function tvDraw(){if(!tvM)tvBuild();const D=G.poss,on=!home&&!RP.on&&!S.k&&!G.ko&&!G.pat&&(S.ph=='pre'||(S.ph=='pass'||S.ph=='hand')&&S.t<1.2);tvM.visible=on;if(!on)return;const n=Math.ceil(G.first-G.los),t=['1ST','2ND','3RD','4TH'][clamp(G.down-1,0,3)]+' & '+(G.first>=100?'GOAL':n<=1?'INCHES'.slice(0,0)+'1':n),co=D?foe()[1]:us(),K=t+co+D;
  if(K!=tvK){tvK=K;const g=tvM.c.getContext('2d');g.clearRect(0,0,768,192);g.save();const P=(x0,x1,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(x0+34,22);g.lineTo(x1-60,22);g.lineTo(x1,96);g.lineTo(x1-60,170);g.lineTo(x0,170);g.fill()};P(20,748,'#f4f6f9');P(30,732,co);g.font=`700 118px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText(t,362,102);g.restore();tvM.material.map.needsUpdate=true}
  tvM.position.set(D?4.7:-4.5,.03,-(G.los+(D?7.6:-2.6)));tvM.rotation.y=D?PI:0;tvM.material.opacity=.9*(S.ph=='pre'?1:clamp((1.2-S.t)/.7,0,1))}
-function studioDraw(dt){shwDraw(dt);phDraw(dt);tvDraw()}
+function studioDraw(dt){rvTag();shwDraw(dt);phDraw(dt);tvDraw()}
 // a play the defense has just seen carries a warning on its card
 const seenTag=p=>{const n=!MP&&!home?seenN(p):0;return n?`<em class="sn_ ${n>1?'h':''}">${n>1?'They know it':'Seen it'}</em>`:''};
 // with their drives simmed there is no snap to wait on, so the offer comes as a question
