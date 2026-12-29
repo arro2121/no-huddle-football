@@ -50,7 +50,7 @@ function man(team,role,x,y,spd,o){return{team,role,x,y,vx:0,vy:0,spd,h:team?Math
 function lineup(play,cov){
  const L=G.los,hard=G.hd!==undefined?G.hd:live2()?(G.lv-1)/9:clamp((G.lv-1)/9*.75+DH[dif()],0,1),mine=G.poss==0,X=live2()?0:EDGE[dif()];S.X=X;
  const oe=mine?0:.06+.94*hard,de=mine?hard:.3; // how good each side is
- Object.assign(S,{ph:'pre',mk:(S&&S.mk||0)+1,bob:0,lk:0,lw:0,wf:0,lc:0,spin:0,hurd:0,vm:0,gold:0,gt:0,gz:0,lock:0,flag:null,pen:null,t:0,ball:null,run:null,res:null,focus:1,moves:2+(hard>.4),fat:0,ft:0,mcd:0,aim:null,safe:0,steer:0,burst:0,rb:0,pump:1,joy:null,k:null,qbT:0,why:'',oe,de,tell:null,tk:0,gap:rnd()<.5?-1:1,gapT:.9,big:0,loose:null,hot:0,wob:0,scr:0,ko:0,thr:0,wrap:null,stiff:null,brk:0,vt:0,vs:0,as:0,rn:undefined,sv:null,cst:'',qy:G.los-8.2});
+ Object.assign(S,{ph:'pre',cad:0,cdn:0,cw:0,mk:(S&&S.mk||0)+1,bob:0,lk:0,lw:0,wf:0,lc:0,spin:0,hurd:0,vm:0,gold:0,gt:0,gz:0,lock:0,flag:null,pen:null,t:0,ball:null,run:null,res:null,focus:1,moves:2+(hard>.4),fat:0,ft:0,mcd:0,aim:null,safe:0,steer:0,burst:0,rb:0,pump:1,joy:null,k:null,qbT:0,why:'',oe,de,tell:null,tk:0,gap:rnd()<.5?-1:1,gapT:.9,big:0,loose:null,hot:0,wob:0,scr:0,ko:0,thr:0,wrap:null,stiff:null,brk:0,vt:0,vs:0,as:0,rn:undefined,sv:null,cst:'',qy:G.los-8.2});
  S.play=play||S.play;if(cov)S.call=cov;const P=S.play,run=P.run!==undefined,c=S.call;
  const ws=mine?8+up('legs')*.28:lerp(8.1,8.8,hard)+X*KN.ws;
  S.qb=man(0,'qb',0,L-5,5.2,{tx:0});
@@ -76,7 +76,9 @@ function lineup(play,cov){
  // early levels are played against fewer defenders
  if(mine&&G.nd){const K=[sf,lb[0],cb[0],lb[1],S.dl[1],cb[1],S.dl[2],cb[2],S.dl[0],S.dl[3]];K.slice(G.nd).forEach(d=>d.gone=1);away()}
 }
-function go(p,tx,ty,sp,dt,ac=20){const dx=tx-p.x,dy=ty-p.y,d=hyp(dx,dy)||1e-6,v=Math.min(sp,d*5);let ax=dx/d*v-p.vx,ay=dy/d*v-p.vy;const a=hyp(ax,ay),m=ac*dt;if(a>m){ax*=m/a;ay*=m/a}p.vx+=ax;p.vy+=ay;p.x+=p.vx*dt;p.y+=p.vy*dt}
+// Bodies have weight: a push builds over a few hundredths of a second, sprinters gain less the faster they already go, and braking is quicker than starting.
+function go(p,tx,ty,sp,dt,ac=20){const dx=tx-p.x,dy=ty-p.y,d=hyp(dx,dy)||1e-6,v=Math.min(sp,d*5);let ax=(dx/d*v-p.vx)*13,ay=(dy/d*v-p.vy)*13;const a=hyp(ax,ay),u=hyp(p.vx,p.vy),fw=u>1&&a>.01?(ax*p.vx+ay*p.vy)/a/u:0,m=ac*(fw>0?1.18-.40*fw*Math.min(1,u/(p.spd||8)):1.18);if(a>m){ax*=m/a;ay*=m/a}
+ if(!(S.t-p.gt<.05&&S.t>=p.gt)){p.gx=ax*.4;p.gy=ay*.4}p.gt=S.t;const e=1-Math.exp(-dt/.040);p.gx+=(ax-p.gx)*e;p.gy+=(ay-p.gy)*e;p.vx+=p.gx*dt;p.vy+=p.gy*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}
 function route(w,dt){
  const R=(S.play.r||BLOCK)[w.i],q=R[Math.min(w.leg,R.length-1)],pv=R[w.leg-1]||[0,0];let tx=w.x0+w.s*q[0],ty=w.y0+q[1];const last=w.leg>=R.length-1,stop=last&&q[1]<pv[1];
  if(last&&!stop){const d=hyp(q[0]-pv[0],q[1]-pv[1])||1;tx+=w.s*(q[0]-pv[0])/d*22;ty+=(q[1]-pv[1])/d*22}
@@ -309,18 +311,18 @@ function apart(R,q){if(S.gold)goldRoom(); // keep bodies from passing through ea
 function assign(R){if((S.as=(S.as||0)-1)>0)return;S.as=8;const B=[...S.wr.filter(w=>w!=R&&w.role!='rb'),S.ol[2]];for(const b of B)b.bt=null;const T=S.db.filter(d=>!d.fall&&!(d.stun>.3)&&d.y>R.y-1.5&&!d.wr).map(d=>[d,hyp(d.x-R.x,d.y-R.y)+(visL&&visL.R==R&&!G.poss?Math.min(4,nearOn(visL.w,d.x,d.y).d)*1.3:0)]).sort((a,b)=>a[1]-b[1]).map(q=>q[0]);for(const d of T){let n=null,m=13;for(const b of B){if(b.bt||b.push&&b==S.ol[2])continue;const c=hyp(d.x-b.x,d.y-b.y)-(b.last==d?2:0);if(c<m){m=c;n=b}}if(n){n.bt=d;n.last=d}}}
 function carry(dt){
  const R=S.run,L=G.los,u=S.u;if(S.stiff&&(S.stiff.t-=dt)<0)S.stiff=null;S.grace-=dt;S.safe-=dt;S.burst-=dt;S.wob-=dt;S.mcd-=dt;S.fat=Math.max(0,(S.fat||0)-dt*.62);if(G.poss==1||crAuto())aiRun(dt);
- let sp=R.spd*(G.poss?lerp(.94,.89,S.oe):S.rb?.89:.86);const vh=laneHelp(R),ol=onLane();if(ol)sp*=1.06;
- if(S.burst>0&&!S.wrap){const ft=S.ft||0;if(S.dir){R.vx=S.dir*(S.spin?5.6-ft:10.4-ft*1.6);R.vy=Math.max(Math.min(R.vy,sp*((S.spin?.70:.92)-ft*.08)),sp*.55);R.x+=R.vx*dt;R.y+=R.vy*dt}else go(R,R.x+S.steer*2,R.y+9,sp*(1.02-ft*.06),dt,40)}
+ let sp=R.spd*(G.poss?lerp(.915,.87,S.oe):S.rb?.89:.86);const vh=laneHelp(R),ol=onLane();if(ol)sp*=1.06;
+ if(S.burst>0&&!S.wrap){const ft=S.ft||0;if(S.dir){const cu=1-Math.exp(-dt*24),tv=S.dir*(S.spin?6.2-ft*1.1:12-ft*1.85),ty_=Math.max(Math.min(R.vy,sp*((S.spin?.70:.90)-ft*.08)),sp*.55);R.vx+=(tv-R.vx)*cu;R.vy+=(ty_-R.vy)*cu;R.x+=R.vx*dt;R.y+=R.vy*dt}else go(R,R.x+S.steer*2,R.y+9,sp*(1.02-ft*.06),dt,40)}
  else{const edge=R.x>HX-2?-.35:R.x<-HX+2?.35:0,lane=S.rb&&R.y<L+.5?clamp((S.play.run-R.x)/4,-1,1):0,sx=vh!==null&&(Math.abs(S.steer)<.1||Math.abs(S.steer-vh)<.8)?Math.abs(S.steer)<.1?vh||.001:lerp(S.steer,vh,.45):(Math.abs(S.steer)>.1&&(G.poss==0||!lane)?S.steer:0)||(R.y<L-1.2?lane:0)||(S.ko&&S.lane&&R.y<S.ky+13?clamp((laneX()-R.x)/5,-.8,.8):0)||vision(R)||edge;go(R,R.x+sx*9,R.y+9*(1-(lane&&Math.abs(S.play.run)>5?.75:.35)*Math.abs(sx)),sp,dt,26)}
  if(R.y>=100)return end('td',100);if(Math.abs(R.x)>HX)return end('oob',R.y);
  for(const d of S.def){if(d.fall>0||d.wr)continue;if(d.stun>0){if(d.role=='dl')go(d,d.x,d.y,0,dt);continue}
   const r=hyp(R.x-d.x,R.y-d.y),held=S.rb&&engaged(d),t=Math.min(1.3,r/d.spd*.75);let v=d.spd*(G.poss?1+S.oe*.07:1)*(ol?.98:1),reach=held?(G.poss?lerp(.70,.62,S.oe):lerp(.58,.74,S.de))*(ol?.70:1):ol?1.2:1.3;
   for(const w of S.ko?S.off:[...S.wr,S.ol[2]])if(w!=R&&w.blk==d&&hyp(w.x-d.x,w.y-d.y)<1.35){v*=ol?.18:.3;w.push=1;if(d!=u)reach=ol?.58:.82}
-  if(d.dive>0){d.dive-=dt;d.vx=d.dx*12;d.vy=d.dy*12;d.x+=d.vx*dt;d.y+=d.vy*dt;reach=1.65;if(d.dive<=0){d.dive=0;d.fall=1;d.stun=1.1;continue}}
+  if(d.dive>0){d.dive-=dt;{const e=1-Math.exp(-dt*20);d.vx+=(d.dx*13-d.vx)*e;d.vy+=(d.dy*13-d.vy)*e}d.x+=d.vx*dt;d.y+=d.vy*dt;reach=1.65;if(d.dive<=0){d.dive=0;d.fall=1;d.stun=1.1;continue}}
   else if(held);
   else if(S.rb&&d!=u&&d.role!='dl'&&S.t<(d.rd=d.rd||(d.role=='lb'?rnd(.75,1.0):rnd(1.05,1.4))*(S.gr>0?.62:S.gr<0?1.25:1)*(G.poss?.92:lerp(1.08,.86,S.de))))go(d,d.x+(R.x-d.x)*.12,d.y-.25,d.role=='lb'?3.2:2.2,dt,12);
   else if(d==u&&S.joy)go(d,d.x+S.joy.x*6,d.y+S.joy.y*6,v*(S.tk>0?1.24:1.09),dt,30);
-  else go(d,R.x+R.vx*t,R.y+R.vy*t+.4,v*1.03,dt,19);
+  else go(d,R.x+R.vx*t,R.y+R.vy*t+.4,v*1.035,dt,G.poss?24:21);
   if(r<reach&&S.grace<0){if(S.safe>0&&beat(d,S.dir)){if(S.dir)d.stun=.7;else{d.stun=1.3;d.fall=1.2;const q=S.hurd?.95:clamp(.86-((HEFT[d.role]||1)-.9)*.4,.6,.9);R.vx*=q;R.vy*=q;S.wob=.25;emit('hit',{x:d.x,y:d.y})}}else{if(S.safe>0)S.safe=0;const rx=d.vx-R.vx,ry=d.vy-R.vy,close=Math.max(0,(rx*(R.x-d.x)+ry*(R.y-d.y))/(r||1)),lunge=d==u&&d.dive>0;
    if(lunge&&(close>9||S.tk>0)){S.big=1;G.st.hit=(G.st.hit||0)+1;emit('big',{x:R.x,y:R.y});if(Math.random()<(S.tk>0?.75:.18+clamp((close-9)/9,0,1)*.3)){d.dive=0;return fumble(R,d.dx,d.dy)}R.vx=d.vx=d.dx*6.5;R.vy=d.vy=d.dy*6.5;return end('tackle',R.y,{p:d,big:1,hx:rx,hy:ry})}
    if(contact(R,d,rx,ry,close,held,lunge))return}}}
@@ -342,8 +344,8 @@ function contact(R,d,rx,ry,close,held,lunge){
  d.wr=1;d.dive=0;d.ox=dx/l*.46;d.oy=dy/l*.46;const T=clamp(.50-k*.42+power(R)*.32,.22,1.15);
  if(S.wrap){S.wrap.n++;S.wrap.t=Math.min(S.wrap.t,.55)-.12;S.wrap.d=d}else{S.wrap={t:T,T,n:1,d,rx,ry,try:rnd(.35,.7)};emit('wrap',{x:R.x,y:R.y})}
  S.grace=.10;return 0}
-function drag(R,dt){const w=S.wrap;w.t-=dt;const f=clamp(w.t/w.T,0,1),sp=R.spd*(.27+.38*f)*(w.n>1?.55:1)*(.72+power(R)*.32),v=hyp(R.vx,R.vy);if(v>sp){R.vx*=sp/v;R.vy*=sp/v}
- for(const d of S.def)if(d.wr){d.push=1;const e=1-Math.exp(-16*dt);d.x+=R.vx*dt+(R.x+d.ox-d.x)*e;d.y+=R.vy*dt+(R.y+d.oy-d.y)*e;d.vx=R.vx;d.vy=R.vy}
+function drag(R,dt){const w=S.wrap;w.t-=dt;const f=clamp(w.t/w.T,0,1),sp=R.spd*(.17+.38*f)*(w.n>1?.55:1)*(.72+power(R)*.32),v=hyp(R.vx,R.vy);if(v>sp){const k=1+(sp/v-1)*(1-Math.exp(-dt*15));R.vx*=k;R.vy*=k}
+ for(const d of S.def)if(d.wr){d.push=1;const e=1-Math.exp(-16*dt);d.x+=R.vx*dt+(R.x+d.ox-d.x)*e;d.y+=R.vy*dt+(R.y+d.oy-d.y)*e;const g=1-Math.exp(-13*dt);d.vx+=(R.vx-d.vx)*g;d.vy+=(R.vy-d.vy)*g}
  // one honest chance to rip free while only one man has him
  if(w.try&&w.t<w.T*w.try){w.try=0;if(w.n==1&&Math.random()<clamp(power(R)*(G.poss?.24:.36)-.10*(HEFT[w.d.role]||1)-(w.d==S.u?.1+xp_('tk')*.05:0)-(S.brk||0)*.10,.01,.45))return free(R)}
  if(w.t<=0)end('tackle',Math.min(R.y+clamp(R.vy*.22,0,1.1),99.6),{p:w.d,hx:w.rx*.3,hy:Math.max(0,w.ry*.3),drag:1})}

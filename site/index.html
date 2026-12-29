@@ -178,7 +178,7 @@ h1{font-size:clamp(64px,21vw,118px);line-height:.82;margin-bottom:12px}.lg_{disp
 <div id="sty" hidden></div>
 <div id="sheet" class="res"><div><h1 class="nh">No Huddle<br>Football</h1><p id="load">Turning the stadium lights on.</p></div></div>
 </div>
-<script>window.WEBSITE=1;window.GV="2026-12-29.5"</script><script src="three.min.js"></script>
+<script>window.WEBSITE=1;window.GV="2026-12-29.6"</script><script src="three.min.js"></script>
 <script src="player.js"></script>
 <script src="moves.js"></script>
 <script src="art.js"></script>
@@ -265,11 +265,15 @@ $('gs').onclick=e=>{const b=e.target.closest('button');if(b){S.guess=b.dataset.g
 // four ways to defend; the exact coverage is chosen for you
 const DEFS=[{n:'Stop run',g:'run',c:['stuff']},{n:'Balanced',g:'',c:['c3','man']},{n:'Stop pass',g:'pass',c:['c2','press']},{n:'Blitz',g:'',c:['blitz']}];
 function setD(i){const d=deck[i];S.guess=d.g;lineup(S.play,d.c[rnd(d.c.length)|0]);$('hike').onclick()}
+// nobody is still jogging to his spot when the ball is snapped
+const gapNow=()=>{let m=0;S.all.forEach((p,i)=>{if(!p.gone)m=Math.max(m,rigOf(i).gap||0)});return m};
+function cadence(dt){S.cad-=dt;if(S.cad<=0||gapNow()<.9){S.cad=0;S.cdn=1;$('hike').onclick()}}
 function pick(i){if(G.poss==0){lineup(deck[i],S.want)}else lineup(S.play,deck[i]);[...$('plays').children].forEach((b,j)=>{b.className=i==j?'on':'';b.setAttribute('aria-pressed',i==j)});paintRoutes()}
+const setOff=()=>{if(!MP)S.all.forEach((p,i)=>{const q=rigOf(i),x=q.rx-p.x,y=q.ry_-p.y,l=hyp(x,y);if(!p.gone&&l>.02&&l<4&&p.role!='qb'){p.x=q.rx;p.y=(p.team?Math.max:Math.min)(q.ry_,p.y+(p.team?-.02:.02))}})};
 const tap=(el,f)=>{el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();audio();f(e)});el.addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();f(e)}})};
 $('plays').onclick=e=>{const b=e.target.closest('button');if(b){audio();if(G.poss)setD(+b.dataset.i);else pick(+b.dataset.i);tone(420,500,.05,.06)}};
-$('hike').onclick=()=>{audio();tip('');call('');if(lvStart())return;const m=G.poss==0;
- if(m){save.seen.off=1;if(wrOn())save.seen.wr2=(save.seen.wr2||0)+1;store();if(MP){S.call=MP.cov||'c3';lineup(S.play,S.call);S.guess=MP.g||''}types();snap();show(S.ph=='pass'?{thr:1,foc:1}:{foc:1})}
+$('hike').onclick=()=>{audio();tip('');call('');if(S.cad>0||lvStart())return;const m=G.poss==0;if(m&&!MP&&!S.cdn&&gapNow()>2.2){S.cad=1.5;return show({})}
+ if(m){save.seen.off=1;if(wrOn())save.seen.wr2=(save.seen.wr2||0)+1;store();if(MP){S.call=MP.cov||'c3';lineup(S.play,S.call);S.guess=MP.g||''}types();setOff();snap();show(S.ph=='pass'?{thr:1,foc:1}:{foc:1})}
  else if(MP){MP.in.cov=S.call;MP.in.g=S.guess;MP.in.rdy=1;show({dfb:1});tip('Waiting for the snap')}
  else{const c=S.call;S.fake=Math.random()<.55?(Math.random()<.5?-1:1):0;lineup(plan,c);show({dfb:1});wait=save.seen.def?.75:2.4;if(!save.seen.def)tip('Drag anywhere to move the player in the gold ring');save.seen.def=1;store()}};
 function lineKick(t){audio();kickLine(t);snapRigs();cut();call('');show({kick:1});const w=G.wind||0;$('wd').lastChild.textContent=w?Math.abs(w)+' mph':'No wind';$('wd').firstChild.style.transform=w<0?'scaleX(-1)':'';$('wd').firstChild.style.opacity=w?1:.25;const need=t=='fg'?clamp((fgDist()+5-24)/45,0,1):0;$('mtr').lastChild.style.left=need*100+'%';$('mtr').lastChild.hidden=t!='fg';tip(t=='fg'?'Pull back for power, aim into the wind, let go':'Pull back and drop it near the corner')}
@@ -360,7 +364,7 @@ function tick(dt){
  if(MP){if(G.poss&&S.joy!==undefined)MP.in.j=S.joy?[Math.round(S.joy.x*100)/100,Math.round(S.joy.y*100)/100]:0;send()}
  if(G.poss&&!S.ko&&G.down>2&&(S.ph=='pre'||S.ph=='pass'&&S.t<1.6)&&!save.mute)stomp(dt);
  if(MP){const far=mpTick(dt);if(!MP||home)return;if(far){if(S.ph!='pre'||ev.length)handle();if(!home){clock();if(S.ph!='pre')actBtn()}return}}
- if(S.ph=='pre'){if(wait>0){wait-=dt;if(wait<=0){if(plan){tip('');snap();handle()}}}return}
+ if(S.ph=='pre'){if(S.cad>0)return cadence(dt);if(wait>0){wait-=dt;S.cw=(S.cw||0)+dt;if(wait<=0){if(plan&&typeof plan!='string'&&!MP&&S.cw<2.3&&gapNow()>.45)wait=.06;else if(plan){tip('');setOff();snap();handle()}}}return}
  if(RP.on){if(!replayStep(dt)){$('rp').hidden=true;leave()}return}
  if(MODE=='cr')crTick();
  let k=1;const D=G.poss==1;

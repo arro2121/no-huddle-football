@@ -469,7 +469,7 @@ function look(q,p,tx,ty,tz,w){ // turn head, then shoulders, toward a point
 const LEG=[10,13],ARM=[4,7];
 function pose(p,i,dt){
  const q=rigOf(i);if(q.snap||!q.T){if(q.from){q.rx=p.x+q.from[0];q.ry_=p.y+q.from[1];q.keep=1;q.from=null}else q.keep=0;p.vx=S.ph=='pre'?0:p.vx}
- let walk=0;if(S.ph=='pre'&&q.rx!==undefined&&(q.keep||!q.snap)){const dx=p.x-q.rx,dy=p.y-q.ry_,l=hyp(dx,dy);walk=l>.12;const sp=walk?Math.min(4.6,.5+l*3.2):0;p.vx=l?dx/l*sp:0;p.vy=l?dy/l*sp:0}
+ let walk=0;if(S.ph=='pre'&&q.rx!==undefined&&(q.keep||!q.snap)){const dx=p.x-q.rx,dy=p.y-q.ry_,l=hyp(dx,dy);walk=l>.12;const sp=walk?Math.min(l>2?6.6:4.8,.5+l*3.2):0;q.gap=l;p.vx=l?dx/l*sp:0;p.vy=l?dy/l*sp:0}
  const v=hyp(p.vx,p.vy),L=p.role=='ol'||p.role=='dl',pre=S.ph=='pre'&&!walk||S.ph=='kick'&&p!=S.qb,D=Math.min(dt,.05),ez=k=>1-Math.exp(-k*D),SC=S.scr&&S.ph=='pass'&&p==S.qb,R=S.run==p||SC,dead=S.ph=='dead',td=S.res&&(S.res.type=='td'||S.res.td)&&R,big=L?1.17:1.1,b=S.ball;
  let h=v>.9?Math.atan2(p.vx,p.vy):p.h;if(p.role=='qb'&&!dead&&!R&&!walk&&S.ph!='ret'&&S.ph!='loose'&&S.ph!='kick'&&S.ph!='run'){const a=S.aim||S.tell;h=a?Math.atan2(a.x-p.x,a.y-p.y):0}if(p.push&&L)h=p.team?PI:0;const grap=p.push&&p.team&&S.ph=='run'&&S.run&&hyp(S.run.x-p.x,S.run.y-p.y)<1.25;if(grap)h=Math.atan2(S.run.x-p.x,S.run.y-p.y);
  const watch=p.team&&(S.ph=='pass'||S.ph=='hand')&&!p.push&&p.role!='dl'&&!p.rush&&S.t<1.8&&v<6.2&&p.vy>-2;if(watch)h=Math.atan2(S.qb.x-p.x,S.qb.y-p.y);
@@ -478,7 +478,7 @@ function pose(p,i,dt){
  if(fresh0){q.w=null;q.ph=rnd(1);q.T=new Float32Array(64);q.M=new Float32Array(16);q.Th=.9;q.f=0;q.lean=0;q.j=0;q.act=null;q.pq=null;q.ft=[{},{}];q.ax=q.ay=0;q.pv=[p.vx,p.vy];q.lt=null;q.ly=q.lp=0;q.hw=[0,0];q.fk=''}
  // a carrier sidestepping keeps his chest upfield; the cut itself comes from the captured move
  if(R&&S.burst>0&&S.dir)h=p.h;
- let d=wrap(h-p.h);p.h+=d*ez(R?9:8);
+ let d=wrap(h-p.h);{const m=(R?10.5:p.stun>0?6:8.5)*D,g=clamp(d*ez(R?11:9),-m,m);q.tr=lerp(q.tr||0,g,fresh0?1:ez(26));p.h+=Math.abs(q.tr)>Math.abs(d)?d:q.tr}
  const ix=(p.vx-q.pv[0])/Math.max(D,.004),iy=(p.vy-q.pv[1])/Math.max(D,.004);q.pv=[p.vx,p.vy];q.ax+=(clamp(ix,-26,26)-q.ax)*ez(7);q.ay+=(clamp(iy,-26,26)-q.ay)*ez(7);
  const vf=p.vx*Math.sin(p.h)+p.vy*Math.cos(p.h),vr=p.vx*Math.cos(p.h)-p.vy*Math.sin(p.h),w={idle:0,ready:0,jog:0,run:0,sprint:0,back:0,shufL:0,shufR:0},still=clamp(1-(v-.3)/1.3,0,1),mv=1-still,sum=Math.abs(vf)+Math.abs(vr)+.01,side=clamp((Math.abs(vr)/sum-.35)/.35,0,1)*(v<6?1:0),ath=p.role!='qb'&&!dead?1:0;
  w.idle=still*(1-ath*.4);w.ready=still*ath*.4;const s1=clamp((v-2.8)/1.6,0,1),s2=clamp((v-5)/2.2,0,1);
@@ -564,7 +564,7 @@ function pose(p,i,dt){
  if(hw>0){if(!q.hx||!(q.hwt>.05))(q.hx=q.hx||V()).copy(tC);else q.hx.lerp(tC,b&&S.ph=='air'||R&&p.catch>0?ez(45):ez(13))}q.hwt=lerp(q.hwt||0,hw,ez(hw>(q.hwt||0)?26:9));if(fresh0)q.hwt=0;
  if(q.hwt>.02&&q.hx&&!(R&&S.ph=='dead')){const f=-p.h,cx=Math.cos(f)*wide,cz=-Math.sin(f)*wide;const one=b&&S.ph=='air'&&b.w==p&&b.how=='one';for(let k=0;k<2;k++){if(R&&k==1&&!(p.catch>0)||(one||b&&S.ph=='air'&&p.leap>0&&p==S.u&&p.jq!=2)&&k==0)continue;const s=k?1:-1;tB.copy(q.hx);tB.x+=cx*s;tB.z+=cz*s;tB.y-=.02;reach(q,ARM[k],tB,q.hwt)}}
  // no joint may turn faster than a body can
- if(!q.pq){q.pq=q.list.map(b=>b.quaternion.clone())}else if(D>1e-4)for(let c=0;c<16;c++){const B=q.list[c].quaternion,P=q.pq[c],a=2*Math.acos(Math.min(1,Math.abs(B.dot(P)))),lim=D*(c==0?15:c<4?11:c<10?(q.th!==undefined&&q.th<.5?140:quick==2&&p.arm>0?44:cr<.4?30:19):21);if(a>lim){qa.copy(P);if(qa.dot(B)<0)qa.set(-qa.x,-qa.y,-qa.z,-qa.w);B.copy(qa.slerp(B,lim/a))}P.copy(B)}
+ if(!q.pq){q.pq=q.list.map(b=>b.quaternion.clone())}else if(D>1e-4)for(let c=0;c<16;c++){const B=q.list[c].quaternion,P=q.pq[c],a=2*Math.acos(Math.min(1,Math.abs(B.dot(P)))),lim=D*(c==0?15:c<4?11:c<10?(q.th!==undefined&&q.th<.5?72:quick==2&&p.arm>0?44:cr<.4?30:19):21);if(a>lim){qa.copy(P);if(qa.dot(B)<0)qa.set(-qa.x,-qa.y,-qa.z,-qa.w);B.copy(qa.slerp(B,lim/a))}P.copy(B)}
  q.snap=0;if(q.tow){q.tow.rotation.x=clamp(.1+v*.07,0,.9)+Math.sin(q.ph*PI*4)*.12*mv;q.tow.rotation.z=Math.sin(q.ph*PI*2)*.18*mv}q.root.updateMatrixWorld(true);
  at(q,0,tA);tmp.position.set(tA.x,.02,tA.z);tmp.rotation.set(0,0,0);tmp.scale.setScalar((L?1.15:1)*(p.fall>0?1.45:1)*(1-Math.min(.6,q.j*.5)));tmp.updateMatrix();blob.setMatrixAt(i,tmp.matrix);
 }
@@ -605,10 +605,10 @@ function camera(dt){
  else if(goldOn()&&D>0){const R=S.ph=='run'||S.ph=='dead'?S.run||b.w:b.w,e=S.ph=='air'?clamp((b.t/b.T-.45)/.55,0,1):1,a=(R.x>0?1:-1)*lerp(.55,1.15,S.gz||0),hx=S.ph=='air'?lerp(R.x,b.tx,.45):R.x,hy=S.ph=='air'?lerp(R.y,b.ty,.45):R.y;x=lerp(x,hx-Math.sin(a)*4.3,e);y=lerp(y,hy-Math.cos(a)*4.3,e);h=lerp(h,1.35,e);tx=lerp(tx,hx,e);ty=lerp(ty,hy,e);th=lerp(th,S.ph=='air'?1.9:1.35,e);k=8}
  else if(wide&&!home){h*=.8;y-=2*D}
  // a change of shot blends from the old aim to the new one instead of jumping
- {const N=[x,h,-y,tx,th,-ty],key=(goldOn()?'g':'')+S.ph+(S.k?S.k.stage:'')+(S.scr?1:0)+(RP.on?1:0)+(S.run?S.all.indexOf(S.run):''),O=cp.off=cp.off||[0,0,0,0,0,0];if(cp.cut)O.fill(0);else{if(key!=cp.key&&cp.last)for(let i=0;i<6;i++)O[i]+=cp.last[i]-N[i];const f=Math.exp(-5.5*dt);for(let i=0;i<6;i++)O[i]*=f}cp.key=key;cp.last=N;x+=O[0];h+=O[1];y-=O[2];tx+=O[3];th+=O[4];ty-=O[5]}
- cp.k=cp.cut?k:lerp(cp.k||k,k,1-Math.exp(-4*dt));for(const[a,v]of[['x',x],['y',h],['z',-y],['tx',tx],['ty',th],['tz',-ty]]){if(cp.cut){cp[a]=v;cv_[a]=0;continue}const w=cp.k*(a.length>1?3.4:2.9),d=cp[a]-v,e=Math.exp(-w*dt),t=(cv_[a]+w*d)*dt;cv_[a]=(cv_[a]-w*t)*e;cp[a]=v+(d+t)*e}cp.cut=0;cp.s*=Math.exp(-5*dt);
+ {const N=[x,h,-y,tx,th,-ty],key=(goldOn()?'g':'')+S.ph+(S.k?S.k.stage:'')+(S.scr?1:0)+(RP.on?1:0)+(S.run?S.all.indexOf(S.run):''),O=cp.off=cp.off||[0,0,0,0,0,0];if(cp.cut)O.fill(0);else{if(cp.last&&(key!=cp.key||N.some((v,i)=>Math.abs(v-cp.last[i])>.42)))for(let i=0;i<6;i++)O[i]+=cp.last[i]-N[i];const f=Math.exp(-5.5*dt);for(let i=0;i<6;i++)O[i]*=f}cp.key=key;cp.last=N;x+=O[0];h+=O[1];y-=O[2];tx+=O[3];th+=O[4];ty-=O[5]}
+ cp.k=cp.cut?k:lerp(cp.k||k,k,1-Math.exp(-4*dt));for(const[a,v]of[['x',x],['y',h],['z',-y],['tx',tx],['ty',th],['tz',-ty]]){if(cp.cut){cp[a]=v;cv_[a]=0;continue}const w=cp.k*(a.length>1?3.4:2.9),d=cp[a]-v,e=Math.exp(-w*dt),t=(cv_[a]+w*d)*dt;cv_[a]=(cv_[a]-w*t)*e;cp[a]=v+(d+t)*e}cp.cut=0;cp.s*=Math.exp(-6.5*dt);
  {const R=S.run,on=!calm&&!home&&!RP.on&&G.poss==0&&S.ph=='run'&&R,f=(cam.f0||cam.fov)+(on?clamp((hyp(R.vx,R.vy)-4.5)/4,0,1)*(cp.op||0)*7+(S.burst>0?4:0):0);if(Math.abs(cam.fov-f)>.05){cam.fov=lerp(cam.fov,f,1-Math.exp(-5*dt));cam.updateProjectionMatrix()}}
- const j=calm?0:cp.s,hh=RP.on&&!calm?.035:0;cam.position.set(cp.x+Math.sin(now*47)*j,cp.y+Math.sin(now*61+2)*j,cp.z);cam.lookAt(cp.tx+hh*(Math.sin(now*1.7)+.5*Math.sin(now*3.1)),cp.ty+hh*(Math.sin(now*2.3+1)+.4*Math.sin(now*4.3)),cp.tz);
+ const j=calm?0:cp.s,hh=RP.on&&!calm?.035:0;cam.position.set(cp.x+Math.sin(now*24)*j*.62,cp.y+Math.sin(now*31+2)*j*.62,cp.z);cam.lookAt(cp.tx+hh*(Math.sin(now*1.7)+.5*Math.sin(now*3.1)),cp.ty+hh*(Math.sin(now*2.3+1)+.4*Math.sin(now*4.3)),cp.tz);
  // the shadow box moves in whole texels, which stops shadow edges crawling
  const u=48/sun.shadow.mapSize.x,sx=Math.round(cp.tx*.5/u)*u,sz=Math.round((cp.tz+4*D)/u)*u;sun.target.position.set(sx,0,sz);sun.position.set(sx+(wx.x||-28),wx.h||46,sz+22);sun2.target.position.copy(sun.target.position);sun2.position.set(sx+34,44,sz-6);
 }
