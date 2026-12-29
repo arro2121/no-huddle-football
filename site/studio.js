@@ -1,5 +1,5 @@
 // ---- rewind: once a game, run time backwards and play the down again. The defense still remembers what you called ----
-let rwS=null,rwB=null;const RWC=['sc','st','ps','tl','hot','mk'];
+let rwS=null,rwB=null;const RWC=['rd','sc','st','ps','tl','hot','mk'];
 const rwCan=()=>!MP&&!home&&!DY&&!crOn()&&/^(run|fr|ex)$/.test(MODE);
 // called at every snap
 function rwKeep(){rwS=rwB=null;clearRec();RP.st={};RP.vid=null;if(!rwCan()||G.poss||G.pat||G.rw||G.ko)return;const g={};for(const k in G){const v=G[k];g[k]=v&&typeof v=='object'&&RWC.includes(k)?JSON.parse(JSON.stringify(v)):v}rwS={g,play:S.play}}

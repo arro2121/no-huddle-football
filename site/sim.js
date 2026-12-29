@@ -444,7 +444,7 @@ function kicking(dt){
 }
 // Kickoffs. The ball is already in the air when we join it; then it is a live return with real blocking.
 // Returns. G.ko is 1 for a kickoff and 2 for a punt already in the air; the K values say where that punt is and where it comes down.
-const KP=['rw','last5','tend','kx','ky','kz','kT','ksx','ksy','kl'];
+const KP=['rd','rw','last5','tend','kx','ky','kz','kT','ksx','ksy','kl'];
 function koLine(){const pt=G.ko==2;G.ko=0;G.los=6;G.first=100;G.down=1;lineup(PLAY0,'c3');const mine=!G.poss,R=S.wr[0];S.ko=pt?2:1;S.ph='air';S.type='lob';S.qb.role='wr';S.lane=0;S.fair=0;
  const B=[...S.ol,S.qb,S.wr[3],S.wr[1],S.wr[2]],bx=[-13,-6.5,0,6.5,13,-4,4,-10,10],by=[31,29,28,29,31,18,18,22,22],V=pt?G.kl-6:65;
  const tx=pt?G.kx:rnd(-8,8),ty=pt?G.ky:rnd(-5,9),T=pt?Math.max(1.1,G.kT):3;
