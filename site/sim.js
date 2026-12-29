@@ -151,12 +151,12 @@ function reachBall(w,dt){const b=S.ball,l=b.T-b.t,dx=b.tx-w.x,dy=b.ty-w.y,d=hyp(
 function howCatch(b){const w=b.w;if(!w||S.ko)return;if(S.gold&&w!=S.me){b.how=S.cst=['one','one','high'][rnd(3)|0];b.t1=b.t;b.dz=2.72-(b.type=='lob'?2.2:1.5);return}const left=b.T-b.t,d=hyp(b.tx-w.x,b.ty-w.y),miss=d-w.spd*1.06*left,n=S.db.reduce((m,c)=>Math.min(m,c.fall?9:hyp(c.x+c.vx*left*.6-b.tx,c.y+c.vy*left*.6-b.ty)),9),v=hyp(w.vx,w.vy),bx=b.tx-b.x0,by=b.ty-b.y0,away=v>4?(w.vx*bx+w.vy*by)/v/(hyp(bx,by)||1):0;
  b.how=miss>.85?'dive':Math.abs(b.tx)>HX-1&&Math.abs(b.tx)<HX+.3?'toe':n<1.7&&b.type!='bullet'?'high':away>.80&&b.type!='bullet'?'over':miss>.45||v>6&&Math.random()<.16?'one':b.type=='bullet'&&Math.random()<.35?'low':n<1.5?'high':'catch';S.cst=b.how;b.t1=b.t;b.dz=({high:2.72,toe:2.5,one:2.3,over:2.0,low:.95,dive:.55}[b.how]||1.6)-(b.type=='lob'?2.2:1.5)}
 // a perfect throw still has to be caught: the ring closes in slow motion and the window is small
-const GTAP=.055,slowOff=()=>!!live2()||!!(S.me&&!G.poss)||typeof calm!='undefined'&&!!calm,GS=()=>slowOff()?.7:.42,GW=()=>S.me&&!G.poss?clamp(.036+up('hands')*.006,.028,.05):slowOff()?.05:MODE=='cr'&&G.cr&&G.cr.vis>97?.025:.021;
+const GTAP=.055,slowOff=()=>!!live2()||!!(S.me&&!G.poss)||typeof calm!='undefined'&&!!calm,GS=()=>slowOff()?.7:.42,GW=()=>S.me&&!G.poss?clamp(.036+up('hands')*.006+(S.tl_||0)*.004,.028,.06):slowOff()?.05:MODE=='cr'&&G.cr&&G.cr.vis>97?.025:.021;
 function catchTap(){const b=S.ball;if(S.ph!='air'||S.fair||G.poss&&!live2()||!b||b.jq)return;if(S.gold){const r=b.T-b.t;if(r>GS())return;const e=Math.abs(r-GTAP),w=GW();b.jq=e<w?2:e<w*2.2?1:-1;emit('ctap',{q:b.jq,g:1});return}const r=Math.abs(b.T-b.t-.10);b.jq=r<.085?2:r<.2?1:-1;emit('ctap',{q:b.jq})}
 // your own receiver: where he is, how tight the coverage is and what kind of catch it is all matter
 function myCatch(b,c,d){const w=b.w,r=hyp(w.x-b.tx,w.y-b.ty),H=b.how=r>1.0?'dive':b.how=='dive'?'one':b.how||'catch',h=up('hands'),tight=c&&d<1.5?1.5-d:0,no=why=>{S.gold=0;w.catch=.3;if(H=='dive'){w.fall=1.3;w.stun=1.1}tip_(b,tight>.3);return end('inc',0,{why})};
  if(Math.abs(b.tx)>HX||b.ty>110){S.gold=0;return end('inc',0,{why:'Out of bounds'})}if(r>2.3)return no('Out of reach');
- const p=clamp(({dive:.80,one:.86,toe:.88,high:.93,low:.93,over:.95}[H]||.97)-tight*.30+h*.05,.35,.985);if(Math.random()>p)return no(tight>.3?'Broken up':H=='one'||H=='dive'?'Off his fingertips':'Dropped');
+ const p=clamp(({dive:.80,one:.86,toe:.88,high:.93,low:.93,over:.95}[H]||.97)-tight*.30+h*.05+[-.34,-.05,.02,.05][S.tl_||0],.25,S.tl_?.985:.40);if(Math.random()>p)return no(tight>.3?'Broken up':H=='one'||H=='dive'?'Off his fingertips':'Dropped');
  S.cst=H=='dive'?'dive':H;S.gt=.95;w.x=lerp(w.x,b.tx,.45);w.y=lerp(w.y,b.ty,.45);
  if(H=='dive'){S.run=w;w.catch=.42;w.fall=9;emit('catch',{keep:0,how:'dive'});S.how='catch';return b.ty>=100?end('td',100,{how:'catch',lay:1,gold:1}):end('tackle',Math.max(w.y,b.ty),{p:null,lay:1,great:1,gold:1})}
  if(tight>.2&&Math.random()<.4)S.bob=.36;if(b.ty>=100){S.run=w;w.catch=1;return end('td',100,{how:'catch',gold:1})}
@@ -180,7 +180,7 @@ function land(){
  if(o>1.7+h*.12)return d<1.1&&Math.random()<(G.poss?.1:.2)?runBack(c,'int'):end('inc',0,{why:'Off target'});
  // a defender on the far side of the receiver is shielded from the ball
  let sh=0;if(d<2.2){const ax=c.x-w.x,ay=c.y-w.y,bx=b.tx-q.x,by=b.ty-q.y,l=hyp(ax,ay)*hyp(bx,by)||1;sh=(ax*bx+ay*by)/l}
- const lob=b.type=='lob';let p=d<1.9?.96-(1.9-d)*(sh>.35?.26:.44)*(lob?.85:1)+h*.1-(d<o?.12:0):b.type=='bullet'&&b.T<.45?.93:.985;p-=Math.max(0,o-.6)*.18;p+=J==2?(1-p)*.62:J?(1-p)*.25:!G.poss&&b.jq<0?-.05:0;if(b.how=='high'&&d<1.9)p+=.05;if(w.fire)p+=.10;if(w==S.me&&!G.poss&&!J)p-=.16;if(!G.poss&&d<2.4)p-=S.X*KN.con;
+ const lob=b.type=='lob';let p=d<1.9?.96-(1.9-d)*(sh>.35?.26:.44)*(lob?.85:1)+h*.1-(d<o?.12:0):b.type=='bullet'&&b.T<.45?.93:.985;p-=Math.max(0,o-.6)*.18;p+=J==2?(1-p)*.62:J?(1-p)*.25:!G.poss&&b.jq<0?-.05:0;if(b.how=='high'&&d<1.9)p+=.05;if(w.fire)p+=.10;if(w==S.me&&!G.poss){p-=(J?0:.16)+[.34,.05,0,0][S.tl_||0];if(!S.tl_)p=Math.min(p,.34)}if(!G.poss&&d<2.4)p-=S.X*KN.con;
  if(Math.random()<p){w.vx||(w.vx=0);const f=hyp(w.vx,w.vy)/w.spd,H=b.how,keep=H=='over'?.97:H=='toe'?.25:J==2&&f>.5?.95:f>.8&&o<.9?.84:.35;S.cst=H||'catch';if(J<2&&d<1.6&&Math.random()<.3)S.bob=.36;if(b.ty>=100){S.run=w;w.catch=1;return end('td',100,{how:'catch'})}return start(w,keep)}
  tip_(b,d<1.9);return d<1&&sh<.35&&Math.random()<(lob?.3:.2)*(G.poss?c==S.me?.25:.45:1)?runBack(c,'int'):end('inc',0,{why:d<1.9?'Broken up':'Dropped'});
 }

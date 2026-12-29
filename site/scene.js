@@ -641,7 +641,7 @@ function render_(dt){const rdt=dt;if(!STY)heal();if(SLO<1&&!STY)dt*=SLO;
  dash.visible=!home&&G.poss==0&&(S.ph=='pre'||(S.ph=='pass'||S.ph=='hand')&&S.t<.9);dash.material.opacity=S.ph=='pre'?.85:.85*(1-S.t/.9);
  const Y=lc('#ffd21a'),Wt=lc('#ffffff'),a=S.aim;
  S.wr.forEach((w,i)=>{const m=lock[i],vis=!home&&(D>0&&(S.ph=='pass'&&w.role!='rb'&&!(S.scr&&S.qb.y>G.los)||S.ph=='run'&&w==S.run||S.ph=='air'&&w==b.w)||D<0&&S.ph=='run'&&w==S.run);m.visible=vis;const on=a&&a.w==w||S.ph!='pass';m.position.set(w.x,.03,-w.y);m.scale.setScalar(on?1.25:1);m.material.color.copy(D<0?lc('#ff4a5c'):on?Y:Wt)});
- userR.visible=!home&&G.poss==1&&!!S.u&&S.ph!='dead';if(!home&&wrOn()&&(S.ph=='pre'||S.ph=='pass'||S.ph=='air'&&!goldOn())){userR.visible=true;userR.position.set(S.me.x,.03,-S.me.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}else if(S.u){userR.position.set(S.u.x,.03,-S.u.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}
+ userR.visible=!home&&G.poss==1&&!!S.u&&S.ph!='dead';if(!home&&wrOn()&&(S.ph=='pre'||S.ph=='air'&&!goldOn())){userR.visible=true;userR.position.set(S.me.x,.03,-S.me.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}else if(S.u){userR.position.set(S.u.x,.03,-S.u.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}
  const tg=a||(S.ph=='air'&&(D>0||b.t>.18)?{x:b.tx,y:b.ty,w:1,err:.9}:null);ring.visible=dotR.visible=!!tg;dots.visible=!!a;
  if(tg){ring.position.set(tg.x,.04,-tg.y);dotR.position.set(tg.x,.04,-tg.y);ring.scale.setScalar(Math.max(.35,tg.err));ring.material.color.copy(tg.w?Y:Wt);if(S.lock)ring.material.color.multiplyScalar(2);dotR.material.color.copy(tg.w?Y:Wt)}
  if(a){const q=S.qb,T=airT(hyp(a.x-q.x,a.y-q.y)),A=arc(q,a,T),red=lc('#ff3b4e');for(let i=0;i<36;i++){const k=(i+1)/37,t=k*T,x=lerp(q.x+.35,a.x,k),y=lerp(q.y+.5,a.y,k),z=A.z0+A.vz*t-5.35*t*t;tmp.position.set(x,z,-y);tmp.rotation.set(0,0,0);tmp.scale.setScalar(.6+k*1.1);tmp.updateMatrix();dots.setMatrixAt(i,tmp.matrix);let hot=0;if(k>.2&&k<.92&&z<2.6)for(const d of S.db)if(hyp(d.x+d.vx*t*.5-x,d.y+d.vy*t*.5-y)<1.5)hot=1;dots.setColorAt(i,hot?red:a.w?Y:Wt)}dots.instanceMatrix.needsUpdate=true;dots.instanceColor.needsUpdate=true}
@@ -656,7 +656,7 @@ function render_(dt){const rdt=dt;if(!STY)heal();if(SLO<1&&!STY)dt*=SLO;
  looseR.visible=!!S.loose&&S.ph=='loose';if(S.loose){looseR.position.set(S.loose.x,.04,-S.loose.y);looseR.scale.setScalar(1.2+Math.sin(now*14)*.25)}
  if(goldOn()&&(S.ph!='air'||S.ball.t/S.ball.T>.45))for(const m of[ring,dotR,jumpR,...lock])m.visible=false;
  if(S.ph!='pre'&&!home&&dt>.001)record();
- goldFx(dt);camera(rdt);if(PH){sun2.shadow.autoUpdate=false;if(shN=!shN)sun2.shadow.needsUpdate=true}grass.material.uniforms.ctr.value.set(lerp(cp.x,cp.tx,.8),lerp(cp.z,cp.tz,.8));
+ goldFx(dt);opDraw(dt);camera(rdt);if(PH){sun2.shadow.autoUpdate=false;if(shN=!shN)sun2.shadow.needsUpdate=true}grass.material.uniforms.ctr.value.set(lerp(cp.x,cp.tx,.8),lerp(cp.z,cp.tz,.8));
  if(!calm&&Math.random()<(S.ph=='dead'?.35:.06)){const p=flash.geometry.attributes.position,s=Math.random()<.5?-1:1,k=rnd(4,16);p.setXYZ(rnd(8)|0,s*(31+k),3+k*.55,rnd(-112,12));p.needsUpdate=true}
  shoot();
 }
