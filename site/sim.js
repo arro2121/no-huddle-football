@@ -72,7 +72,7 @@ function lineup(play,cov){
  if(c=='c3'){cb[0].z=[-12,L+15,9];cb[1].z=[12,L+15,9];sf.z=[0,L+18,10];cb[0].deep=cb[1].deep=sf.deep=1;cb[2].z=[-10,L+6,7];lb[0].z=[-3,L+7.5,6];lb[1].z=[8,L+6.5,7]}
  if(c=='c2'){cb[0].z=[-13,L+6,8];cb[1].z=[13,L+6,8];cb[2].z=[-9,L+18,11];sf.z=[9,L+18,11];cb[2].deep=sf.deep=1;cb[2].y=Math.min(106,L+13);lb[0].z=[-4.5,L+7,6];lb[1].z=[4.5,L+7,6]}
  S.off=[S.qb,...S.ol,...S.wr];S.def=[...S.dl,...S.db];S.all=[...S.off,...S.def];S.u=mine&&!live2()?null:lb[0];
- S.me=null;S.cbT=undefined;if(MODE=='cr'&&G.cr&&G.poss&&G.cr.def)crLine();else if(MODE=='cr'&&G.cr&&!G.poss&&G.cr.pos=='WR')crLineW();
+ if(!mine&&!live2()&&S.pu>=0&&S.def[S.pu])S.u=S.def[S.pu];S.me=null;S.cbT=undefined;if(MODE=='cr'&&G.cr&&G.poss&&G.cr.def)crLine();else if(MODE=='cr'&&G.cr&&!G.poss&&G.cr.pos=='WR')crLineW();
  // a defense that never gets to huddle is a step slow, and so are your legs
  if(mine&&G.hu&&!live2()){const h=G.hu;S.lag+=.032*h;S.fat=.30*h;S.dl.forEach(d=>d.beat+=.20*h);for(const d of S.def)d.spd-=.07*h}
  // early levels are played against fewer defenders
@@ -244,6 +244,8 @@ function aiQB(dt){if(S.scr)return aiScr(dt);if(S.t<1.35)return;if(S.rn===undefin
  else if(S.t>4.4||late&&Math.random()<.05){S.type='touch';throwTo({x:q.x<0?-HX-3:HX+3,y:q.y+14})}
  else if(n<2.4&&Math.random()<.3)slide(Math.random()<.5?-1:1)}
 function away(){for(const d of S.def)if(d.gone){d.x=60;d.y=-62;d.vx=d.vy=0;d.stun=9;d.fall=0;d.rush=0;d.beat=99}}
+// after a score, the scorer's team runs to him instead of stopping where they stand
+const cele=p=>S.ph=='dead'&&S.res&&(S.res.type=='td'?!p.team:S.res.td&&p.team)&&!G.pat&&S.dt>.2&&p!=S.run;
 function step(dt){step_(dt);if(G.nd)away()}
 function step_(dt){
  S.t+=dt;if(S.ph!='dead'&&S.ph!='kick'&&S.ph!='pre'&&!G.ot&&!G.pat)G.clock=Math.max(0,G.clock-dt);
@@ -266,7 +268,7 @@ function step_(dt){
   else if(S.ph=='pass'||S.ph=='hand')route(w,dt);
   else if(S.ph=='air'){if(w==b.w&&w==S.me&&S.joy)go(w,clamp(w.x+S.joy.x*6,-HX+.3,HX-.3),Math.min(w.y+S.joy.y*6,109.6),w.spd*1.08*hyp(S.joy.x,S.joy.y),dt,30),reachBall(w,dt);else if(w==b.w){const d=hyp(b.tx-w.x,b.ty-w.y),tl=Math.max(.08,b.T-b.t);go(w,b.tx,b.ty,Math.min(w.spd*1.06,d/tl+.6),dt,34)}else route(w,dt)}
   else if(R&&S.ph=='run'){const t=w.bt;if(t){go(w,lerp(t.x,R.x,.32),lerp(t.y-.5,R.y,.22),w.spd*1.04,dt,26);w.blk=t}else go(w,w.x,w.y+4,w.spd*.7,dt)}
-  else go(w,w.x,w.y,0,dt)}
+  else if(!cele(w))go(w,w.x,w.y,0,dt)}
  R=S.run; // a handoff may just have happened
  // ---- lines ----
  const live=S.ph=='pass'||S.ph=='air'||S.ph=='hand',runBlk=S.ph=='run'&&S.rb;
@@ -282,7 +284,7 @@ function step_(dt){
   if(ol&&S.ph!='hand'||d.push&&ol){const k=S.t<d.beat?1.02:.5;go(ol,d.x+dx/r*k,d.y+dy/r*k,S.t<d.beat?5.5:2.4,dt,30);if(S.t<d.beat)ol.push=1}
   if(S.ph=='pass'&&r<1.05)return end('sack',q.y,{p:d})}
  const free=S.ol[2];if(runBlk||S.ph=='hand'){const t=free.bt||S.db[S.play.run>0?4:3];if(!free.push){const Q=R||S.wr[1];go(free,lerp(t.x,Q.x,.25),lerp(t.y-.6,Q.y,.18),6,dt,24);free.blk=t}}
- for(const o of S.ol)if(!o.push&&!(o==free&&(runBlk||S.ph=='hand')))go(o,o.x,live?L-2.2:o.y+(runBlk?2:0),3,dt);
+ for(const o of S.ol)if(!o.push&&!cele(o)&&!(o==free&&(runBlk||S.ph=='hand')))go(o,o.x,live?L-2.2:o.y+(runBlk?2:0),3,dt);
  // ---- coverage ----
  for(const d of S.db){if(d.stun>0){go(d,d.x,d.y,0,dt,9);continue}if(d.rush&&live)continue;
   if(!live)continue;
@@ -300,9 +302,10 @@ function step_(dt){
   if(k>.2&&k<.9)for(const d of S.db){const top=d.leap>0?3.3:2.45;if(b.z<top&&!d.tried&&hyp(d.x-b.x,d.y-b.y)<(d.leap>0?1.3:.75)){d.tried=1;d.catch=.4;const r=Math.random();if(r<(d==S.me?.05:d.leap>0?.2:.07))return runBack(d,'int');if(r<(d.leap>0?.95:.5)){tip_(b,1);return end('inc',0,{why:'Tipped away',mine:d==S.me?1:0})}}}
   if(k>=1)land()}
  else if(S.ph=='run')carry(dt);
- if(S.ph=='dead'){S.dt+=dt;{const b=S.ball,v=b&&b.dv;if(v&&S.res&&S.res.type=='inc'){v[2]-=10.7*dt;b.x+=v[0]*dt;b.y+=v[1]*dt;b.z+=v[2]*dt;if(b.z<.14){b.z=.14;v[2]=Math.abs(v[2])*.5;v[0]=v[0]*.6+rnd(-.9,.9);v[1]=v[1]*.6+rnd(-.9,.9);if(v[2]<.7)v[2]=v[0]=v[1]=0}}}for(const p of S.def)go(p,p.x,p.y,0,dt,8);
+ if(S.ph=='dead'){S.dt+=dt;{const b=S.ball,v=b&&b.dv;if(v&&S.res&&S.res.type=='inc'){v[2]-=10.7*dt;b.x+=v[0]*dt;b.y+=v[1]*dt;b.z+=v[2]*dt;if(b.z<.14){b.z=.14;v[2]=Math.abs(v[2])*.5;v[0]=v[0]*.6+rnd(-.9,.9);v[1]=v[1]*.6+rnd(-.9,.9);if(v[2]<.7)v[2]=v[0]=v[1]=0}}}for(const p of S.def)if(!cele(p))go(p,p.x,p.y,0,dt,8);
   // whoever made the tackle goes to the ground with him, not past him
   {const e=S.res,t=e&&e.p,o=e&&(e.type=='tackle'?S.run:e.type=='sack'?S.qb:null);if(t&&o&&t!=o&&t.team!=o.team){if(!e.at){const x=t.x-o.x,y=t.y-o.y,l=hyp(x,y)||1;e.at=1;S.tko=[x/l*.72,y/l*.72]}const k=1-Math.exp(-9*dt);t.x+=(o.x+S.tko[0]-t.x)*k;t.y+=(o.y+S.tko[1]-t.y)*k;t.vx=o.vx;t.vy=o.vy}}
+ if(R&&(S.res.type=='td'||S.res.td)&&!G.pat&&S.dt>.2){const M=S.res.type=='td'?S.off:S.def;let n=0;for(const p of M){if(p==R||p.fall>0||p.gone)continue;const a=n++*1.1-2.4,rr=2.1+(n%3)*.55,x=clamp(R.x+Math.sin(a)*rr,-HX,HX),y=R.y-(S.res.type=='td'?1:-1)*Math.cos(a)*rr*.85;if(hyp(p.x-R.x,p.y-R.y)<34)go(p,x,y,9.4,dt,20)}}
   if(R)go(R,R.x,R.y+(S.res.type=='td'?6:S.res.td?-6:0),(S.res.type=='td'||S.res.td)&&S.dt<.75?5:0,dt,10);for(const o of[...S.dl,...S.ol])o.push=0;
   if(b&&!b.dv&&S.res.type=='inc'){b.z=Math.max(.12,b.z-dt*7);b.y+=dt*1.5}}
  apart(R,q)}
