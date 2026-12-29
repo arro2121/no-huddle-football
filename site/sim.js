@@ -73,6 +73,8 @@ function lineup(play,cov){
  if(c=='c2'){cb[0].z=[-13,L+6,8];cb[1].z=[13,L+6,8];cb[2].z=[-9,L+18,11];sf.z=[9,L+18,11];cb[2].deep=sf.deep=1;cb[2].y=Math.min(106,L+13);lb[0].z=[-4.5,L+7,6];lb[1].z=[4.5,L+7,6]}
  S.off=[S.qb,...S.ol,...S.wr];S.def=[...S.dl,...S.db];S.all=[...S.off,...S.def];S.u=mine&&!live2()?null:lb[0];
  S.me=null;S.cbT=undefined;if(MODE=='cr'&&G.cr&&G.poss&&G.cr.def)crLine();else if(MODE=='cr'&&G.cr&&!G.poss&&G.cr.pos=='WR')crLineW();
+ // a defense that never gets to huddle is a step slow, and so are your legs
+ if(mine&&G.hu&&!live2()){const h=G.hu;S.lag+=.032*h;S.fat=.30*h;S.dl.forEach(d=>d.beat+=.20*h);for(const d of S.def)d.spd-=.07*h}
  // early levels are played against fewer defenders
  if(mine&&G.nd){const K=[sf,lb[0],cb[0],lb[1],S.dl[1],cb[1],S.dl[2],cb[2],S.dl[0],S.dl[3]];K.slice(G.nd).forEach(d=>d.gone=1);away()}
 }
@@ -415,7 +417,7 @@ function after(){
  else if(r.type=='fg'){if(r.good){G.sc[p]+=3;kickoff(1-p)}else give(1-p,Math.max(20,100-L+7))}
  else if(r.type=='ret'){G.st.int+=S.how=='int'?1:0;if(r.td){G.sc[0]+=6;G.st.td++;if(G.ot)return{over:1,msg:''};give(0,98);G.first=100;G.fresh=0;G.pat=1;return{msg:'',pat:1}}else give(0,100-r.y)}
  else if(r.type=='int'){if(p)G.st.int++;give(1-p,r.y>=100?20:100-r.y)}
- else{if(r.type!='inc'){if(!p)G.st.yd+=r.y-L;if(p&&r.type=='sack')G.st.sack++;if(r.y<=0){G.sc[1-p]+=2;kickoff(1-p);msg='Safety'}else{G.los=r.y;if(r.type!='oob'&&!G.ot)G.clock=Math.max(0,G.clock-(lead>0?20:lead<0?8:12))}}
+ else{if(r.type!='inc'){if(!p)G.st.yd+=r.y-L;if(p&&r.type=='sack')G.st.sack++;if(r.y<=0){G.sc[1-p]+=2;kickoff(1-p);msg='Safety'}else{G.los=r.y;if(r.type!='oob'&&!G.ot)G.clock=Math.max(0,G.clock-(S.hq?4:lead>0?20:lead<0?8:12))}}
   if(!msg){if(G.los>=G.first){G.down=1;G.first=Math.min(100,G.los+10);G.fd=1}else{G.down++;if(G.down>4){msg='Turnover on downs';give(1-p,100-G.los)}}}}
  const tie=G.sc[0]==G.sc[1];if(G.ot&&!tie||G.clock<=0&&!tie)return{over:1,msg};if(G.clock<=0&&!G.ot){G.ot=1;return{msg:'Overtime. Next score wins'}}return{msg};
 }

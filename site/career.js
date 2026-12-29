@@ -4,7 +4,7 @@ const SETS=(()=>{const col='Redwood State,Lakehaven,Carver Tech,Northgate,Bayou 
  hs='Eastview,Maple Ridge,Brookside,Valley View,Oak Hill,Riverbend,Pine Grove,Fairlawn,Northside,Harbor Point,Mill Creek,Cedar Lane,Hillcrest,West End,Lakeview,Crosswood,Sandstone,Meadow Park,Stone Creek,Briarwood,Ridgeline,Central,Southgate,Elm Street,Bayside,Prairie View,Canyon,Foxglove,Kingswood,Willow Bend,Orchard Hill,Summit View'.split(','),
  pro=LG.map(t=>t.slice()),mk_=(P,a,b,st,bk)=>pro.map((t,i)=>{const c=pro[(i*a+b)%32],u=pro[(i*7+b)%32];return[t[0],c[1],P[i],c[3],st(i),bk[(i*5+b)%bk.length],u[6]]});
  return{pro,col:mk_(col,11,5,i=>['bowl','open','bowl','park','open'][i%5],['hills','city','hills','coast','peaks']),hs:mk_(hs,13,9,()=>'field',['hills','hills','peaks','desert','coast'])}})();
-function useSet(k){if(LVK==k)return;LVK=k;SETS[k].forEach((t,i)=>LG[i].splice(0,7,...t))}
+function useSet(k){if(LVK==k)return;LVK=k;SETS[k].forEach((t,i)=>LG[i].splice(0,7,...t));emFix()}
 function crIn(){if(!CR)return;const k=CR.ph=='sign'?'hs':CR.ph=='draft'?'col':CR.ph=='end'||CR.ph=='fa'?'pro':CR.ph;if(crHT0<0)crHT0=HT;if(LVK!=k||HT!=CR.ht||crB!=k+CR.ht){crB=k+CR.ht;useSet(k);HT=CR.ht;rebrand()}}
 function crOut(){crB='';if(crHT0<0&&LVK=='pro')return;useSet('pro');if(crHT0>=0)HT=crHT0;crHT0=-1;rebrand()}
 const saveCr=()=>{save.cr=CR;store()};

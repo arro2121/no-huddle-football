@@ -469,7 +469,7 @@ function look(q,p,tx,ty,tz,w){ // turn head, then shoulders, toward a point
 const LEG=[10,13],ARM=[4,7];
 function pose(p,i,dt){
  const q=rigOf(i);if(q.snap||!q.T){if(q.from){q.rx=p.x+q.from[0];q.ry_=p.y+q.from[1];q.keep=1;q.from=null}else q.keep=0;p.vx=S.ph=='pre'?0:p.vx}
- let walk=0;if(S.ph=='pre'&&q.rx!==undefined&&(q.keep||!q.snap)){const dx=p.x-q.rx,dy=p.y-q.ry_,l=hyp(dx,dy);walk=l>.12;const sp=walk?Math.min(l>2?6.6:4.8,.5+l*3.2):0;q.gap=l;p.vx=l?dx/l*sp:0;p.vy=l?dy/l*sp:0}
+ let walk=0;if(S.ph=='pre'&&q.rx!==undefined&&(q.keep||!q.snap)){const dx=p.x-q.rx,dy=p.y-q.ry_,l=hyp(dx,dy);walk=l>.12;if(p.fall>0)walk=0;const sp=walk?Math.min(l>2?G.hu?8.4:6.6:4.8,.5+l*3.2):0;q.gap=l;p.vx=l?dx/l*sp:0;p.vy=l?dy/l*sp:0}
  const v=hyp(p.vx,p.vy),L=p.role=='ol'||p.role=='dl',pre=S.ph=='pre'&&!walk||S.ph=='kick'&&p!=S.qb,D=Math.min(dt,.05),ez=k=>1-Math.exp(-k*D),SC=S.scr&&S.ph=='pass'&&p==S.qb,R=S.run==p||SC,dead=S.ph=='dead',td=S.res&&(S.res.type=='td'||S.res.td)&&R,big=L?1.17:1.1,b=S.ball;
  let h=v>.9?Math.atan2(p.vx,p.vy):p.h;if(p.role=='qb'&&!dead&&!R&&!walk&&S.ph!='ret'&&S.ph!='loose'&&S.ph!='kick'&&S.ph!='run'){const a=S.aim||S.tell;h=a?Math.atan2(a.x-p.x,a.y-p.y):0}if(p.push&&L)h=p.team?PI:0;const grap=p.push&&p.team&&S.ph=='run'&&S.run&&hyp(S.run.x-p.x,S.run.y-p.y)<1.25;if(grap)h=Math.atan2(S.run.x-p.x,S.run.y-p.y);
  const watch=p.team&&(S.ph=='pass'||S.ph=='hand')&&!p.push&&p.role!='dl'&&!p.rush&&S.t<1.8&&v<6.2&&p.vy>-2;if(watch)h=Math.atan2(S.qb.x-p.x,S.qb.y-p.y);
@@ -499,7 +499,7 @@ function pose(p,i,dt){
   if(p.dive>0&&!q.dv){q.dv=1;start_('dive',1.9,6)}if(!(p.dive>0))q.dv=0}
  if(p.fall>0&&p.fall<.6&&!dead&&q.act&&q.act.c!='getup')start_('getup',1.35);
  if(q.act){q.act.f+=D*60*q.act.rate;if(q.act.f>=q.act.to){if(p.fall>0)q.act.f=q.act.to;else q.act=null}if(q.act&&dead&&!p.fall&&q.act.c!='dive'&&v<2&&!q.act.cel)q.act=null}
- if(S.ph=='pre'&&!p.fall)q.act=null;
+ if(S.ph=='pre'&&!p.fall&&!(q.act&&q.act.c=='getup'))q.act=null;
  // the release starts the clock on the throw; a pump fake runs the first part of it
  q.lg=null;if(p.role=='qb'){const a=p.arm||0;if(a>.4&&!((q.pa||0)>.4)&&!fresh0){q.th=0;q.pm=undefined;q.off=null}else if(a>.2&&!((q.pa||0)>.2))q.pm=0;q.pa=a;if(q.th!==undefined&&((q.th+=D)>1.15||p.fall>0||S.ph=='pre'))q.th=undefined;if(q.pm!==undefined&&(q.pm+=D)>.34)q.pm=undefined}else q.th=q.pm=undefined;
  // ---- overlay ----
@@ -650,7 +650,7 @@ function render_(dt){const rdt=dt;if(!STY)heal();if(SLO<1&&!STY)dt*=SLO;
  dash.visible=!home&&G.poss==0&&(S.ph=='pre'||(S.ph=='pass'||S.ph=='hand')&&S.t<.9);dash.material.opacity=S.ph=='pre'?.85:.85*(1-S.t/.9);
  const Y=lc('#ffd21a'),Wt=lc('#ffffff'),a=S.aim;
  S.wr.forEach((w,i)=>{const m=lock[i],vis=!home&&(D>0&&(S.ph=='pass'&&w.role!='rb'&&!(S.scr&&S.qb.y>G.los)||S.ph=='run'&&w==S.run||S.ph=='air'&&w==b.w)||D<0&&S.ph=='run'&&w==S.run);m.visible=vis;const on=a&&a.w==w||S.ph!='pass';m.position.set(w.x,.03,-w.y);m.scale.setScalar(on?1.25:1);m.material.color.copy(D<0?lc('#ff4a5c'):on?Y:Wt)});
- userR.visible=!home&&G.poss==1&&!!S.u&&S.ph!='dead';if(!home&&wrOn()&&(S.ph=='pre'||S.ph=='air'&&!goldOn())){userR.visible=true;userR.position.set(S.me.x,.03,-S.me.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}else if(S.u){userR.position.set(S.u.x,.03,-S.u.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}
+ userR.visible=!home&&G.poss==1&&!!S.u&&S.ph!='dead';if(!home&&wrOn()&&(S.ph=='pre'||S.ph=='air'&&!goldOn())){userR.visible=true;userR.position.set(S.me.x,.03,-S.me.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}else if(!home&&S.ph=='pre'&&S.play&&S.play.hi!==undefined&&G.poss==0){const q=rigOf(S.all.indexOf(S.wr[S.play.hi]));userR.visible=true;userR.position.set(q.rx,.03,-q.ry_)}else if(S.u){userR.position.set(S.u.x,.03,-S.u.y);userR.scale.setScalar(1+Math.sin(now*6)*.05)}
  const tg=a||(S.ph=='air'&&(D>0||b.t>.18)?{x:b.tx,y:b.ty,w:1,err:.9}:null);ring.visible=dotR.visible=!!tg;dots.visible=!!a;
  if(tg){ring.position.set(tg.x,.04,-tg.y);dotR.position.set(tg.x,.04,-tg.y);ring.scale.setScalar(Math.max(.35,tg.err));ring.material.color.copy(tg.w?Y:Wt);if(S.lock)ring.material.color.multiplyScalar(2);dotR.material.color.copy(tg.w?Y:Wt)}
  if(a){const q=S.qb,T=airT(hyp(a.x-q.x,a.y-q.y)),A=arc(q,a,T),red=lc('#ff3b4e');for(let i=0;i<36;i++){const k=(i+1)/37,t=k*T,x=lerp(q.x+.35,a.x,k),y=lerp(q.y+.5,a.y,k),z=A.z0+A.vz*t-5.35*t*t;tmp.position.set(x,z,-y);tmp.rotation.set(0,0,0);tmp.scale.setScalar(.6+k*1.1);tmp.updateMatrix();dots.setMatrixAt(i,tmp.matrix);let hot=0;if(k>.2&&k<.92&&z<2.6)for(const d of S.db)if(hyp(d.x+d.vx*t*.5-x,d.y+d.vy*t*.5-y)<1.5)hot=1;dots.setColorAt(i,hot?red:a.w?Y:Wt)}dots.instanceMatrix.needsUpdate=true;dots.instanceColor.needsUpdate=true}
