@@ -480,10 +480,14 @@ function after(){
  else if(r.type=='fg'){if(r.good){G.sc[p]+=3;kickoff(1-p)}else give(1-p,Math.max(20,100-L+7))}
  else if(r.type=='ret'){G.st.int+=S.how=='int'?1:0;if(r.td){G.sc[0]+=6;G.st.td++;if(G.ot)return{over:1,msg:''};give(0,98);G.first=100;G.fresh=0;G.pat=1;return{msg:'',pat:1}}else give(0,100-r.y)}
  else if(r.type=='int'){if(p)G.st.int++;give(1-p,r.y>=100?20:100-r.y)}
- else{if(r.type!='inc'){if(!p)G.st.yd+=r.y-L;if(p&&r.type=='sack')G.st.sack++;if(r.y<=0){G.sc[1-p]+=2;kickoff(1-p);msg='Safety'}else{G.los=r.y;if(r.type!='oob'&&!G.ot)G.clock=Math.max(0,G.clock-(S.hq?4:lead>0?20:lead<0?8:12))}}
+ else{if(r.type!='inc'){if(!p)G.st.yd+=r.y-L;if(p&&r.type=='sack')G.st.sack++;if(r.y<=0){G.sc[1-p]+=2;kickoff(1-p);msg='Safety'}else{G.los=r.y;if(r.type!='oob'&&!G.ot)G.clock=Math.max(0,G.clock-(S.hq||toUse(p,lead)?4:lead>0?20:lead<0?8:12))}}
   if(!msg){if(G.los>=G.first){G.down=1;G.first=Math.min(100,G.los+10);G.fd=1}else{G.down++;if(G.down>4){msg='Turnover on downs';give(1-p,100-G.los)}}}}
  const tie=G.sc[0]==G.sc[1];if(G.ot&&!tie||G.clock<=0&&!tie)return{over:1,msg};if(G.clock<=0&&!G.ot){G.ot=1;return{msg:'Overtime. Next score wins'}}return{msg};
 }
+// ---- timeouts: three each. Yours is a button late in the game; the other team spends theirs when you try to run out the clock ----
+const toMode=()=>!MP&&!G.ot&&/^(run|fr|vd|mo|ex|)$/.test(MODE)||arOn('drill'),toLeft=t=>(G.tmo||(G.tmo=[3,3]))[t];
+function toUse(p,lead){if(!toMode())return 0;if(S.to){G.tmo[0]--;const n=G.tmo[0];G.tn=['Timeout',n?n+' left':'That was your last one'];return 1}
+ if(!p&&lead>0&&lead<=16&&G.clock<100&&toLeft(1)&&MODE!='ar'&&!crOn()){G.tmo[1]--;const n=G.tmo[1];G.tn=[foe()[0]+' call timeout',n?n+' left':'That was their last one'];return 1}return 0}
 const PLAY0=PLAYS.find(p=>p.n=='Smash');
 function aiCall(){if(G.pat&&G.poss)return G.sc[1]-G.sc[0]==-2||G.sc[1]-G.sc[0]==-5&&G.clock<90?PLAYS[[10,12,17,0][rnd(4)|0]]:'fg'; // the computer picks its play, or its defense
  const go_=G.first-G.los,late=G.clock<75,behind=G.sc[1]<G.sc[0];

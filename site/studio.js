@@ -6,7 +6,7 @@ function rwKeep(){rwS=rwB=null;clearRec();RP.st={};RP.vid=null;if(!rwCan()||G.po
 // called when the play is in the books: was it bad enough to want back?
 function rwJudge(over){const s=rwS,e=S.res;rwS=rwB=null;if(!s||!e||over||REC.length<30||S.k||S.pen&&S.pen.acc||e.type=='td'&&!e.td||e.type=='fg'||e.type=='punt')return;const lost=G.poss!=0||e.type=='int'||e.type=='ret';if(lost||e.type=='sack'||s.g.down>=3&&(e.type=='inc'||e.y<s.g.first))rwB=s}
 function rwUI(){const b=$('rw_'),o=!!rwB&&!RP.on&&!home&&S.ph=='pre'&&!(S.cad>0)&&!$('pre').hidden&&$('sheet').hidden;if(b.hidden==o)b.hidden=!o}
-function rwGo(){const s=rwB;if(!s||RP.on)return;audio();buzz(20);const m=G.last5,t=G.tend;rwB=null;for(const k in G)delete G[k];Object.assign(G,s.g);G.rw=1;G.last5=m;G.tend=t;G.hu=0;S.hq=0;S.cad=0;wait=0;plan=null;lineup(s.play);show({});tip('');call('');pop('');hud();momentum();RP.on=2;RP.i=REC.length-1.01;cp.cut=1;$('rwo').hidden=false}
+function rwGo(){const s=rwB;if(!s||RP.on)return;audio();buzz(20);const m=G.last5,t=G.tend;rwB=null;for(const k in G)delete G[k];Object.assign(G,s.g);G.rw=1;G.last5=m;G.tend=t;G.hu=0;S.hq=S.to=0;S.cad=0;wait=0;plan=null;lineup(s.play);show({});tip('');call('');pop('');hud();momentum();RP.on=2;RP.i=REC.length-1.01;cp.cut=1;$('rwo').hidden=false}
 function rwStep(dt){const n=REC.length-1,u=RP.i/n;RP.i-=dt*60*(1.1+2.6*Math.sin(clamp(u,0,1)*PI));if(RP.i>0)return;RP.i=0;RP.on=0;cp.cut=1;$('rwo').hidden=true;S.ph='pre';presnap();call('Second chance','They remember that play')}
 
 // ---- replays you direct: spin around the play, see the numbers, keep it as a video ----
