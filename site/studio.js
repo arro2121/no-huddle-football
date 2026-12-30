@@ -59,3 +59,5 @@ function studioDraw(dt){rvTag();shwDraw(dt);phDraw(dt);tvDraw()}
 const seenTag=p=>{const n=!MP&&!home?seenN(p):0;return n?`<em class="sn_ ${n>1?'h':''}">${n>1?'They know it':'Seen it'}</em>`:''};
 // with their drives simmed there is no snap to wait on, so the offer comes as a question
 function rwAsk(){rwB.k=1;show({});tip('');call('');S.ph='pre';hud();sheet(`<h2>They have the ball</h2><p>You can run time back and play that down again. Once a game.</p><button class="btn gold" id="rwy">Rewind</button><button class="btn b" id="rwn">Keep going</button>`);$('rwy').onclick=()=>{$('sheet').hidden=true;rwGo()};$('rwn').onclick=()=>{audio();rwB=null;$('sheet').hidden=true;presnap()}}
+// built while loading, so the first touchdown does not pause to make them
+function warmFx(){try{if(!shwM)shwBuild();if(!phM)phBuild();if(!tvM)tvBuild();rpTrail();rvTag()}catch(e){console.warn(e)}}

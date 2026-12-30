@@ -178,7 +178,7 @@ h1{font-size:clamp(64px,21vw,118px);line-height:.82;margin-bottom:12px}.lg_{disp
 <div id="sty" hidden></div>
 <div id="sheet" class="res"><div><h1 class="nh">No Huddle<br>Football</h1><p id="load">Turning the stadium lights on.</p></div></div>
 </div>
-<script>window.WEBSITE=1;window.GV="2026-12-29.17"</script><script src="three.min.js"></script>
+<script>window.WEBSITE=1;window.GV="2026-12-30.1"</script><script src="three.min.js"></script>
 <script src="player.js"></script>
 <script src="moves.js"></script>
 <script src="art.js"></script>
@@ -463,27 +463,28 @@ function title(){exOff();DY=0;crOut();$('flg').hidden=true;$('gt').hidden=$('pm'
  $('se').onclick=()=>{audio();FR=save.fr;hub('home')};$('shr').onclick=()=>{audio();crOut();crOver();stShow((save.hall||[]).length-1,0,()=>title())};$('cr_').onclick=()=>{audio();crHome('home')};if($('pf'))$('pf').onclick=()=>{audio();lobby()};if($('od'))$('od').onclick=()=>{audio();online()};$('st').onclick=()=>{audio();arcade()}}
 let last=0;
 let sdt=1/60;
-function lighten(){quality=Math.max(.5,quality);grass.geometry.instanceCount=quality<.8?PH?13000:26000:PH?26000:60000;sun2.castShadow=quality>=.7&&(wx?wx.s2:0)>.8;grass.visible=quality>=.62&&!(wx&&wx.sn);if(fx)fx.noAO=quality<.62?1:0;if(!LPM.on)save.q2=quality;store();fit()}
+function lighten(){quality=clamp(quality,.5,.95);const q=quality;grass.geometry.instanceCount=PH?q>.85?22000:q>.74?12000:7000:q>.85?60000:q>.74?34000:16000;sun2.castShadow=q>=.68&&(wx?wx.s2:0)>.8;grass.visible=q>=.62&&!(wx&&wx.sn);if(fx){fx.noAO=q<.62?1:0;const n=q>=.72?4:2;if(fx.main.samples!=n){fx.main.dispose();fx.main.samples=n}}if(!LPM.on&&!LPM.tst&&!save.gq)save.q2=q;store();fit()}
 // Frame times are smoothed so motion stays even, and the first seconds on the title screen measure this device once.
 function loop(ts){requestAnimationFrame(loop);const raw=(ts-last)/1000;last=ts;const ok=raw>0&&raw<.25;if(ok)sdt+=(clamp(raw,.006,.05)-sdt)*(Math.abs(raw-sdt)>.012?.35:.14);tkAt=performance.now();if(raw>.004&&raw<.12)pacer(raw);
  // screens refresh on a fixed beat, so when frames land on it every step is exactly one beat and motion has no wobble
  const dt=!ok?1/60:raw>.0145&&raw<.0190&&Math.abs(sdt-1/60)<.0025?1/60:raw>.0285&&raw<.0385&&Math.abs(sdt-1/30)<.004?1/30:sdt;now+=dt;if(home&&!$('sheet').hidden)studioTick(sdt>.022?1:2);if(!STY)tick(dt);if(!($('sheet').className.startsWith('hub')&&!$('sheet').hidden))render(dt);
- if(raw>.004&&raw<.12&&!home&&S.ph!='pre'){gv.t+=raw;gv.n++}}
-// A phone in Low Power Mode runs every page at 30 frames a second however light the page is. So a lower setting is only a trial: if it does not make frames quicker, sharpness comes back and stays.
-// Low Power Mode holds the page at 30 frames a second and slows the chip down. The game then aims for 30 that never miss: a lighter picture
-// with room to spare, and lighter again if frames still arrive late.
-const LPM={on:0,L:[],late:0,seen:0};let tkAt=0;
-function pacer(raw){const L=LPM.L;L.push(raw);if(L.length<80)return;const s=L.slice().sort((a,b)=>a-b),m=s[40];LPM.late=L.filter(v=>v>m*1.4).length/80;LPM.L=[];const o=m>.029&&m<.0375&&s[8]>.026?1:0;LPM.seen=o==LPM.on?0:LPM.seen+1;if(LPM.seen>1){LPM.on=o;LPM.seen=0;LPM.new=o}if(home)lpmFit()}
-function lpmFit(){if(!LPM.on&&LPM.q){quality=LPM.q;LPM.q=0;LPM.new=0;gv.t=gv.n=gv.try=0;lighten();return 1}if(!LPM.on||save.gq)return 0;if(LPM.new){LPM.new=0;gv.try=0;LPM.q=quality;if(quality>.76){quality=.76;lighten()}return 1}if(LPM.late>.05&&quality>.5){quality=Math.max(.5,quality-.09);LPM.late=0;lighten()}return 1}
+ if(raw>.004&&raw<.12&&!home&&!LPM.tst){gv.t+=raw;gv.n++;if(raw>.0215)gv.l++}}
+// A steady 30 frames a second means one of two things: Low Power Mode, which no setting can beat, or a picture too heavy for this phone.
+// So the picture drops to its lightest for a moment. If frames speed up, the picture was the problem and it stays light.
+const LPM={on:0,L:[],late:0,seen:0,tst:0,k:0};let tkAt=0;
+function pacer(raw){const L=LPM.L;L.push(raw);if(L.length<60)return;const s=L.slice().sort((a,b)=>a-b),m=s[30];LPM.late=L.filter(v=>v>m*1.4).length/60;LPM.L=[];LPM.k++;const o=m>.029&&m<.0375&&s[6]>.026?1:0;LPM.seen=o==LPM.on?0:LPM.seen+1;if(LPM.seen>1){LPM.on=o;LPM.seen=0;if(o){LPM.new=1}}if(home||LPM.tst)lpmFit()}
+function lpmFit(){if(save.gq)return 0;if(LPM.on){if(LPM.new){LPM.new=0;LPM.q=quality;LPM.tst=1;LPM.k=0;quality=.5;lighten();return 1}if(LPM.tst){if(LPM.k<4)return 1;LPM.tst=0;quality=Math.min(LPM.q,.7);lighten();return 1}if(LPM.late>.05&&quality>.5){quality-=.08;LPM.late=0;lighten()}return 1}
+ if(LPM.q){quality=LPM.tst?.58:LPM.q;LPM.q=LPM.tst=LPM.new=0;gv.n=gv.l=0;lighten();return 1}return 0}
 // a tap can land between two frames; at 30 a second that is worth a few hundredths, so it is counted from the real moment
 const subT=()=>tkAt?clamp((performance.now()-tkAt)/1000,0,.04)*(typeof SLO=='number'?SLO:1):0;
-const gv={t:0,n:0,try:0,cap:0};function govern(){if(lpmFit())return;if(save.gq||gv.n<70)return;const a=gv.t/gv.n;gv.t=gv.n=0;if(gv.try){const g=gv.try;gv.try=0;if(a>g.a*.88){quality=g.q;gv.cap=Math.max(a,g.a)*1.25;lighten()}return}if(a>Math.max(.0188,gv.cap)&&quality>.54){gv.try={a,q:quality};quality=Math.max(.52,quality-.14);lighten()}}
+// late frames, not averages, are what a player feels. When more than one in ten is late the picture gets lighter, and it never climbs back mid-session
+const gv={t:0,n:0,l:0,try:0,cap:0};function govern(){if(lpmFit())return;if(save.gq||gv.n<45)return;const a=gv.t/gv.n,l=gv.l/gv.n;gv.t=gv.n=gv.l=0;if((l>.10||a>.0185)&&quality>.5){quality-=a>.024||l>.35?.16:.08;lighten()}}
 async function boot(){
  if(!window.THREE||!window.PLAYER||!window.MOVES){$('load').textContent='The 3D engine did not load. Check your connection and open the game again.';return}
  try{await Promise.race([document.fonts.load('700 60px "Barlow Condensed"','STADIUM 0123456789'),new Promise(r=>setTimeout(r,2500))])}catch(e){}
  cuOk();pbOk_();$('myp').innerHTML=ic('star',28);if(save.fr&&save.fr.ver==2)save.ht=save.fr.me;if(LG[save.ht])HT=save.ht;if(!save.fr&&LG[save.lt])HT=save.lt;cssTeam();$('usn').textContent=uN();await pictures();try{tmp=new THREE.Object3D();build()}catch(e){$('load').textContent='This browser could not start 3D graphics, which the game needs.';console.error(e);return}
- delete save.q;if(save.q2)quality=clamp(save.q2,.6,.9);title();fit();if(save.gq)setQ();else if(save.q2)lighten();trCheck(1);invited();
+ delete save.q;if(save.q2){save.q2=clamp(save.q3?save.q2+.04:.76,.54,.76);quality=save.q2}save.q3=1;title();fit();if(save.gq)setQ();else lighten();trCheck(1);invited();
  // draw every effect once now, so nothing stutters the first time it appears
- {const v=[];scene.traverse(o=>{if(!o.visible){v.push(o);o.visible=true}});try{shoot()}catch(e){}v.forEach(o=>o.visible=false)}window._ro=new ResizeObserver(fit);_ro.observe($('app'));requestAnimationFrame(loop);if(window.WEBSITE)setTimeout(bugFlush,4000)}
+ warmFx();{const v=[];scene.traverse(o=>{if(!o.visible){v.push(o);o.visible=true}});try{shoot()}catch(e){}v.forEach(o=>o.visible=false)}window._ro=new ResizeObserver(fit);_ro.observe($('app'));requestAnimationFrame(loop);if(window.WEBSITE)setTimeout(bugFlush,4000)}
 boot();
 </script></body></html>
