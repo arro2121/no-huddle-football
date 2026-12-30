@@ -4,8 +4,9 @@ on:
   workflow_dispatch:
   push:
     paths: ['app/**', '.github/workflows/iphone.yml']
+# write is only for saving the test pictures on the iphone-check-pictures branch
 permissions:
-  contents: read
+  contents: write
 jobs:
   check:
     runs-on: macos-26
@@ -35,3 +36,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: iphone-check, path: app/build/shots }
+      - name: Save the pictures on their own branch
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          [ -d build/shots ] || exit 0
+          d=$(mktemp -d); cp -R build/shots/. "$d"; cd "$d"; for f in */*.png; do sips -Z 1300 "$f" >/dev/null; done
+          git init -q -b pics; git add .; git -c user.name=iphone-check -c user.email=iphone-check@users.noreply.github.com commit -qm "Pictures from $GITHUB_SHA"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" pics:iphone-check-pictures
