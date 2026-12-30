@@ -98,7 +98,7 @@ function lineup(play,cov){
  if(P.fk){const pt=P.fk=='punt';S.qb.y=L-(pt?12:7.2);S.qy=S.qb.y+.6;if(fooled()){if(pt){sf.x=0;sf.y=Math.min(107,L+36);sf.z=[0,L+30,12];sf.deep=1;cb[2].y=Math.min(106,L+13);S.dl.forEach(d=>d.beat+=.7)}else{lb.forEach(b=>b.y=L+2);sf.y=Math.min(106,L+5);cb[2].y=Math.min(106,L+2.4);S.lag*=1.35}}}
  // a defense that never gets to huddle is a step slow, and so are your legs
  if(mine&&G.hu&&!live2()){const h=G.hu;S.lag+=.032*h;S.fat=.30*h;S.dl.forEach(d=>d.beat+=.20*h);for(const d of S.def)d.spd-=.07*h}
- if(typeof rvSpeed=='function')rvSpeed();
+ if(typeof rvSpeed=='function')rvSpeed();if(typeof dySpeed=='function')dySpeed();
  // early levels are played against fewer defenders
  if(mine&&G.nd){const K=[sf,lb[0],cb[0],lb[1],S.dl[1],cb[1],S.dl[2],cb[2],S.dl[0],S.dl[3]];K.slice(G.nd).forEach(d=>d.gone=1);away()}
 }

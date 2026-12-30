@@ -157,6 +157,11 @@ const NB = ['Hawk', 'Lion', 'Wolf', 'Bear', 'Shark', 'Eagle', 'Tiger', 'Cobra', 
 const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
 const pick = a => a[crypto.getRandomValues(new Uint8Array(1))[0] % a.length], newName = () => pick(NA) + pick(NB) + (10 + crypto.getRandomValues(new Uint8Array(1))[0] % 90);
 
+// Ranked seasons follow the calendar. The month is written as one number, like 202612
+const month = (t = Date.now()) => { const d = new Date(t); return d.getUTCFullYear() * 100 + d.getUTCMonth() + 1 };
+const BOTS = ['Raven', 'Bison', 'Viper', 'Comet', 'Falcon', 'Badger', 'Rhino', 'Panther', 'Hornet', 'Grizzly', 'Jaguar', 'Mustang'], RND = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+const CUPWAIT = 25000, CUPMAX = 25 * 60000, CUPSHOW = 90000;
+
 export class Lobby extends DurableObject {
   rate = new Map();
   constructor(ctx, env) {
@@ -168,14 +173,23 @@ export class Lobby extends DurableObject {
     if (!this.sql.exec('PRAGMA table_info(players)').toArray().some(c => c.name === 'pl')) this.sql.exec('ALTER TABLE players ADD COLUMN pl INT NOT NULL DEFAULT 0');
     // st: wins in a row. pk: the best rating reached against people
     if (!this.sql.exec('PRAGMA table_info(players)').toArray().some(c => c.name === 'st')) { this.sql.exec('ALTER TABLE players ADD COLUMN st INT NOT NULL DEFAULT 0'); this.sql.exec('ALTER TABLE players ADD COLUMN pk REAL NOT NULL DEFAULT 0') }
+    // sm: the month this rating belongs to. sw, sl: this month's record. sp: this month's best. lt, lm: how last season ended. cu: playoffs won online
+    if (!this.sql.exec('PRAGMA table_info(players)').toArray().some(c => c.name === 'sm')) { for (const c of ['sm INT', 'sw INT', 'sl INT', 'sp REAL', 'lt REAL', 'lm INT', 'cu INT']) this.sql.exec('ALTER TABLE players ADD COLUMN ' + c + ' NOT NULL DEFAULT 0'); this.sql.exec('UPDATE players SET sm=?, sp=r', month()) }
+    this.sql.exec('CREATE TABLE IF NOT EXISTS cups(id TEXT PRIMARY KEY, t INT NOT NULL, st INT NOT NULL, s TEXT NOT NULL)');
   }
   at(w) { return w.deserializeAttachment() || {} }
   live() { return this.ctx.getWebSockets().filter(w => w.readyState === 1 && !this.at(w).gone) }
   tell(w, o) { try { w.send(JSON.stringify(o)) } catch (e) {} }
-  row(id) { return this.sql.exec('SELECT * FROM players WHERE id=?', id).toArray()[0] }
+  // a new month pulls everyone's rating a little toward the middle, the first time they are looked up
+  row(id) {
+    const p = this.sql.exec('SELECT * FROM players WHERE id=?', id).toArray()[0], now = month(); if (!p || p.sm === now) return p;
+    const r = p.sm ? 1000 + (p.r - 1000) * .75 : p.r, played = p.sm && p.sw + p.sl > 0;
+    this.sql.exec('UPDATE players SET r=?, sm=?, sw=0, sl=0, sp=?, lt=?, lm=? WHERE id=?', r, now, r, played ? p.sp : p.lt, played ? p.sm : p.lm, id);
+    return this.sql.exec('SELECT * FROM players WHERE id=?', id).toArray()[0];
+  }
   card(p) {
-    const n = p.w + p.l, k = n ? this.sql.exec('SELECT COUNT(*) c FROM players WHERE w+l>0 AND r>?', p.r).one().c + 1 : 0;
-    return { name: p.name, r: Math.round(p.r), w: p.w, l: p.l, rank: k, pl: p.pl, st: p.st, pk: Math.round(p.pk) };
+    const n = p.w + p.l, k = n ? this.sql.exec('SELECT COUNT(*) c FROM players WHERE w+l>0 AND sm=? AND r>?', p.sm, p.r).one().c + 1 : 0;
+    return { name: p.name, r: Math.round(p.r), w: p.w, l: p.l, rank: k, pl: p.pl, st: p.st, pk: Math.round(p.pk), sm: p.sm, sw: p.sw, sl: p.sl, lt: Math.round(p.lt), lm: p.lm, cu: p.cu };
   }
   // how many are online, and how many of them are waiting for a match right now
   count() { const L = this.live().filter(w => this.at(w).id), n = L.length, q = L.filter(w => this.at(w).q).length; for (const w of L) this.tell(w, { on: n, w: q - (this.at(w).q ? 1 : 0) }) }
@@ -192,14 +206,15 @@ export class Lobby extends DurableObject {
     if (!at.id) {
       if (typeof m.k !== 'string' || !/^[a-f0-9]{32}$/.test(m.k)) return ws.close(4000, 'key');
       const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('nh:' + m.k)), id = Array.from(new Uint8Array(h).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
-      if (!this.row(id)) this.sql.exec('INSERT OR IGNORE INTO players(id,name,r,w,l,t) VALUES(?,?,1000,0,0,?)', id, newName(), now);
+      if (!this.row(id)) this.sql.exec('INSERT OR IGNORE INTO players(id,name,r,w,l,t,sm,sp) VALUES(?,?,1000,0,0,?,?,1000)', id, newName(), now, month());
       for (const w of this.live()) if (w !== ws && this.at(w).id === id) { w.serializeAttachment({ gone: 1 }); try { w.close(4001, 'replaced') } catch (e) {} }
-      ws.serializeAttachment({ id, q: 0, g: at.g }); this.tell(ws, { me: this.card(this.row(id)) }); this.top(ws); return this.count();
+      ws.serializeAttachment({ id, q: 0, g: at.g }); this.tell(ws, { me: this.card(this.row(id)) }); this.top(ws); const c = this.cupOf(id); if (c) this.cupTell(c); return this.count();
     }
     // m: 'quick' goes straight to kickoff, 'draft' picks teams first. Phones with an older copy of the game send neither and always draft
     if (m.a === 'find') { ws.serializeAttachment({ id: at.id, g: at.g, q: at.q || now, m: m.m === 'quick' || m.m === 'draft' ? m.m : '' }); await this.pair(ws); return this.count() }
     if (m.a === 'stop') { ws.serializeAttachment({ id: at.id, g: at.g, q: 0 }); return this.count() }
     if (m.a === 'again') return this.again(ws, at, m, now);
+    if (m.a === 'cup' || m.a === 'cupg' || m.a === 'cupr' || m.a === 'cupx') return this.cup(ws, at, m, now);
     if (m.a === 'top') { this.tell(ws, { me: this.card(this.row(at.id)) }); return this.top(ws) }
     // three bot games set the starting rating, once, before any ranked game. The top tiers have to be earned against people
     if (m.a === 'place') { if (Number.isInteger(m.r)) this.sql.exec('UPDATE players SET r=?, pl=1 WHERE id=? AND pl=0 AND w+l=0', Math.min(1200, Math.max(800, m.r)), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
@@ -219,10 +234,10 @@ export class Lobby extends DurableObject {
       return this.tell(ws, { me: this.card(this.row(p.id)), bk: m.i, d });
     }
     // the player asked for everything about them to be deleted
-    if (m.a === 'forget') { this.sql.exec('DELETE FROM players WHERE id=?', at.id); this.sql.exec('DELETE FROM matches WHERE a=? OR b=?', at.id, at.id); this.sql.exec('DELETE FROM bots WHERE p=?', at.id); this.tell(ws, { bye: 1 }); ws.serializeAttachment({ gone: 1 }); try { ws.close(4002, 'deleted') } catch (e) {} return this.count() }
+    if (m.a === 'forget') { this.sql.exec('DELETE FROM players WHERE id=?', at.id); this.sql.exec('DELETE FROM matches WHERE a=? OR b=?', at.id, at.id); this.sql.exec('DELETE FROM bots WHERE p=?', at.id); { const c = this.cupOf(at.id); if (c) this.cupQuit(c, at.id) } this.tell(ws, { bye: 1 }); ws.serializeAttachment({ gone: 1 }); try { ws.close(4002, 'deleted') } catch (e) {} return this.count() }
     if (m.a === 'name') { this.sql.exec('UPDATE players SET name=? WHERE id=?', newName(), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
   }
-  top(ws) { this.tell(ws, { top: this.sql.exec('SELECT name,r,w,l FROM players WHERE w+l>0 ORDER BY r DESC, w DESC LIMIT 25').toArray().map(p => [p.name, Math.round(p.r), p.w, p.l]) }) }
+  top(ws) { this.tell(ws, { top: this.sql.exec('SELECT name,r,w,l FROM players WHERE w+l>0 AND sm=? ORDER BY r DESC, w DESC LIMIT 25', month()).toArray().map(p => [p.name, Math.round(p.r), p.w, p.l]) }) }
   // the closest rating in the waiting line, and someone who wants the same kind of match before anyone else
   async pair(ws) {
     const mine = this.at(ws), me = this.row(mine.id), off = x => this.at(x.w).m === mine.m ? 0 : 1;
@@ -231,13 +246,14 @@ export class Lobby extends DurableObject {
     // two different wishes: whoever has waited longer gets theirs
     const o = L[0], om = this.at(o.w).m; return this.open(o.w, o.p, ws, me, om && mine.m ? om : 'draft');
   }
-  async open(wa, a, wb, b, mode) {
+  async open(wa, a, wb, b, mode, cup) {
     const id = hex(16), seats = [{ t: hex(12) }, { t: hex(12) }], ids = [a.id, b.id], W = [wa, wb];
     const spot = middle(this.at(wa).g, this.at(wb).g); W.forEach((w, p) => w.serializeAttachment({ id: ids[p], g: this.at(w).g, q: 0 }));
     this.sql.exec('DELETE FROM matches WHERE t<?', Date.now() - 86400000); this.sql.exec('INSERT INTO matches VALUES(?,?,?,?,NULL)', id, ids[0], ids[1], Date.now());
     await this.env.ROOMS.get(this.env.ROOMS.idFromName(id), spot ? { locationHint: spot } : undefined).setup({ id, seats });
     const C = [this.card(a), this.card(b)], first = crypto.getRandomValues(new Uint8Array(1))[0] & 1;
-    W.forEach((w, p) => this.tell(w, { m: { id, t: seats[p].t, f: p === first ? 1 : 0, md: mode, me: C[p], opp: C[1 - p] } }));
+    W.forEach((w, p) => this.tell(w, { m: { id, t: seats[p].t, f: p === first ? 1 : 0, md: mode, me: C[p], opp: C[1 - p], ...(cup ? { cup } : {}) } }));
+    return id;
   }
   // rematch: opens a new match once both players of a finished one have asked for it
   async again(ws, at, m, now) {
@@ -248,9 +264,67 @@ export class Lobby extends DurableObject {
     if (x.ag === m.id && now - x.at < 60000) { const a = this.row(them), b = this.row(at.id); if (a && b) { await this.open(o, a, ws, b, m.m === 'quick' ? 'quick' : 'draft'); return this.count() } }
     ws.serializeAttachment({ id: at.id, g: at.g, q: 0, ag: m.id, at: now }); this.tell(o, { ra: m.id });
   }
+  // ---- online playoffs: eight seats, three rounds. People first, bots in any empty seat ----
+  // c.P: seats [player id or '', name, rating]. c.M: seven games in order [seat, seat, winner, score, match id, time it was set, ready]
+  save(c) { this.sql.exec('INSERT OR REPLACE INTO cups VALUES(?,?,?,?)', c.id, c.t, c.st, JSON.stringify(c)) }
+  cups(st) { return this.sql.exec('SELECT s FROM cups WHERE st=?', st).toArray().map(r => JSON.parse(r.s)) }
+  cupOf(id) { return [...this.cups(0), ...this.cups(1)].find(c => c.P.some(p => p[0] === id && !p[3])) }
+  cupView(c, id) { return { id: c.id, st: c.st, in: c.st ? 0 : Math.max(0, Math.ceil((c.t + CUPWAIT - Date.now()) / 1000)), you: c.P.findIndex(p => p[0] === id), P: c.P.map(p => [p[1], Math.round(p[2]), p[0] ? 0 : 1]), M: c.M.map(g => [g[0], g[1], g[2], g[3], g[6]]) } }
+  cupTell(c) { for (const w of this.live()) { const id = this.at(w).id; if (id && c.P.some(p => p[0] === id && !p[3])) this.tell(w, { cup: this.cupView(c, id) }) } }
+  async cup(ws, at, m, now) {
+    const p = this.row(at.id); if (!p) return; let c = this.cupOf(at.id);
+    if (m.a === 'cupx') { if (c) this.cupQuit(c, at.id); return this.tell(ws, { cup: null }) }
+    if (m.a === 'cup') {
+      ws.serializeAttachment({ id: at.id, g: at.g, q: 0 });
+      if (c && c.st) { const s = c.P.findIndex(x => x[0] === at.id); if (c.M.some(g => g[2] >= 0 && g[2] !== s && (g[0] === s || g[1] === s))) { c.P[s][3] = 1; this.save(c); c = null } }
+      if (!c) { c = this.cups(0).find(c => c.P.length < 8) || { id: hex(8), t: now, st: 0, P: [], M: [] }; c.P.push([p.id, p.name, p.r]); if (c.P.length === 8) this.cupStart(c); else this.save(c) }
+      this.cupTell(c); this.count(); return this.ctx.storage.setAlarm(Date.now() + 1000);
+    }
+    if (!c || c.st !== 1 || m.id !== c.id) return this.tell(ws, { cup: c ? this.cupView(c, at.id) : null });
+    const s = c.P.findIndex(x => x[0] === at.id), k = c.M.findIndex(g => g[2] < 0 && (g[0] === s || g[1] === s)), g = c.M[k]; if (!g || g[0] < 0 || g[1] < 0) return;
+    const o = c.P[g[0] === s ? g[1] : g[0]];
+    if (m.a === 'cupg') {
+      if (!o[0]) return; const bit = g[0] === s ? 1 : 2; g[6] |= bit; if (!g[7]) g[7] = now;
+      const ow = this.live().find(w => this.at(w).id === o[0]);
+      if (g[6] === 3 && ow && !g[4]) { const b = this.row(o[0]); if (b) { g[4] = await this.open(ow, b, ws, p, 'quick', c.id); g[8] = g[0] === s ? 1 : 0 } }
+      this.save(c); return this.cupTell(c);
+    }
+    // a game against a bot is played on the player's own phone
+    if (m.a === 'cupr' && !o[0] && [0, 1].includes(m.s)) { const sc = Array.isArray(m.sc) && m.sc.length === 2 && m.sc.every(v => Number.isInteger(v) && v >= 0 && v < 200) ? m.sc : [0, 0]; this.cupWin(c, k, m.s ? s : g[0] === s ? g[1] : g[0], g[0] === s ? sc : [sc[1], sc[0]]) }
+  }
+  cupStart(c) {
+    const base = c.P.reduce((a, p) => a + p[2], 0) / c.P.length, names = BOTS.slice().sort(() => RND() - .5);
+    for (let i = 0; c.P.length < 8; i++) c.P.push(['', 'Bot ' + names[i], Math.min(1600, Math.max(750, base + (RND() - .4) * 330))]);
+    const o = [0, 1, 2, 3, 4, 5, 6, 7].sort(() => RND() - .5); c.P = o.map(i => c.P[i]);
+    c.st = 1; c.t = Date.now(); c.M = [0, 1, 2, 3, 4, 5, 6].map(k => k < 4 ? [k * 2, k * 2 + 1, -1, 0, '', c.t, 0] : [-1, -1, -1, 0, '', 0, 0]); this.cupBots(c)
+  }
+  cupBots(c) { // two bots settle it right away
+    for (let k = 0; k < 7; k++) { const g = c.M[k]; if (g[2] >= 0 || g[0] < 0 || g[1] < 0 || c.P[g[0]][0] || c.P[g[1]][0]) continue; const e = 1 / (1 + 10 ** ((c.P[g[1]][2] - c.P[g[0]][2]) / 400)), a = RND() < e, hi = [14, 17, 20, 21, 24, 28][RND() * 6 | 0], lo = [0, 3, 7, 10, 13][RND() * 5 | 0]; this.cupPut(c, k, a ? g[0] : g[1], a ? [hi, lo] : [lo, hi]) }
+    this.save(c);
+  }
+  cupPut(c, k, w, sc) { const g = c.M[k]; g[2] = w; g[3] = sc; if (k === 6) { c.st = 2; if (c.P[w][0]) this.sql.exec('UPDATE players SET cu=cu+1 WHERE id=?', c.P[w][0]); return } const n = c.M[4 + (k >> 1)]; n[k & 1] = w; n[5] = Date.now() }
+  cupWin(c, k, w, sc) { this.cupPut(c, k, w, sc); if (c.st === 1) this.cupBots(c); this.save(c); this.cupTell(c) }
+  cupMatch(id, win) { for (const c of this.cups(1)) { const k = c.M.findIndex(g => g[4] === id && g[2] < 0); if (k < 0) continue; const g = c.M[k], a = win === 0 || win === 1 ? win : RND() < .5 ? 0 : 1; return this.cupWin(c, k, g[a === 0 ? (g[8] ? 1 : 0) : (g[8] ? 0 : 1)], 0) } }
+  cupQuit(c, id) {
+    const s = c.P.findIndex(p => p[0] === id); if (s < 0) return;
+    if (!c.st) { c.P.splice(s, 1); if (c.P.length) this.save(c); else this.sql.exec('DELETE FROM cups WHERE id=?', c.id); return this.cupTell(c) }
+    c.P[s][3] = 1; const k = c.M.findIndex(g => g[2] < 0 && (g[0] === s || g[1] === s)), g = c.M[k]; if (g && g[0] >= 0 && g[1] >= 0) this.cupWin(c, k, g[0] === s ? g[1] : g[0], 0); else if (g) { c.P[s][0] = ''; this.cupBots(c); this.save(c); this.cupTell(c) } else this.save(c);
+  }
+  // once a second while anyone is gathering, otherwise now and then: start full lines, and move past people who walked away
+  async alarm() {
+    const now = Date.now(); for (const c of this.cups(0)) if (now - c.t >= CUPWAIT) { this.cupStart(c); this.cupTell(c) }
+    for (const c of this.cups(1)) for (let k = 0; k < 7; k++) {
+      const g = c.M[k]; if (g[2] >= 0 || g[0] < 0 || g[1] < 0) continue; const age = now - g[5];
+      if (!g[4] && (g[6] === 1 || g[6] === 2) && now - g[7] > CUPSHOW) { this.cupWin(c, k, g[6] === 1 ? g[0] : g[1], 0); break }
+      if (age > CUPMAX) { const a = c.P[g[0]][0] ? 1 : 0; this.cupWin(c, k, g[a], 0); break }
+    }
+    this.sql.exec('DELETE FROM cups WHERE t<?', now - 3 * 36e5);
+    if (this.cups(0).length) return this.ctx.storage.setAlarm(now + 1000); if (this.cups(1).length) return this.ctx.storage.setAlarm(now + 10000);
+  }
   // called by the match room only. win: 0 or 1 for the seat that won, .5 for a tie, null when it does not count
   finish(id, win) {
     const m = this.sql.exec('SELECT * FROM matches WHERE id=?', id).toArray()[0], none = [{ void: 1 }, { void: 1 }];
+    if (m) this.cupMatch(id, win);
     if (!m || m.win !== null || win === null) return none;
     const a = this.row(m.a), b = this.row(m.b); if (!a || !b) return none;
     // the same two people can only move the rankings a few times a day
@@ -258,7 +332,7 @@ export class Lobby extends DurableObject {
     const s = win === 0 ? 1 : win === 1 ? 0 : .5, ex = 1 / (1 + 10 ** ((b.r - a.r) / 400)), K = p => p.w + p.l < 10 ? 48 : 28;
     const d = counts ? [K(a) * (s - ex), K(b) * (ex - s)] : [0, 0];
     this.sql.exec('UPDATE matches SET win=? WHERE id=?', win, id);
-    if (counts) [a, b].forEach((p, i) => { const x = i ? 1 - s : s; this.sql.exec('UPDATE players SET r=MAX(100,r+?), w=w+?, l=l+?, t=?, st=CASE WHEN ?=1 THEN st+1 WHEN ?=0 THEN 0 ELSE st END, pk=MAX(pk,r+?) WHERE id=?', d[i], x === 1 ? 1 : 0, x === 0 ? 1 : 0, Date.now(), x, x, d[i], p.id) });
+    if (counts) [a, b].forEach((p, i) => { const x = i ? 1 - s : s; this.sql.exec('UPDATE players SET r=MAX(100,r+?), w=w+?, l=l+?, t=?, st=CASE WHEN ?=1 THEN st+1 WHEN ?=0 THEN 0 ELSE st END, pk=MAX(pk,r+?), sp=MAX(sp,r+?), sw=sw+?, sl=sl+? WHERE id=?', d[i], x === 1 ? 1 : 0, x === 0 ? 1 : 0, Date.now(), x, x, d[i], d[i], x === 1 ? 1 : 0, x === 0 ? 1 : 0, p.id) });
     // anyone already back on the rankings page sees the new number there too
     for (const w of this.live()) { const id = this.at(w).id; if (id === a.id || id === b.id) { this.tell(w, { me: this.card(this.row(id)) }); this.top(w) } }
     return [a, b].map((p, i) => { const x = i ? 1 - s : s, c = this.card(this.row(p.id)); return { win: x, d: c.r - Math.round(p.r), same: counts ? 0 : 1, me: c } });

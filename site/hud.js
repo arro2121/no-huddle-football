@@ -34,7 +34,7 @@ function hudDraw(dt){if(!HR){if(!ring||!userR||!lock)return;hrInit()}
  if(jumpR.visible)jumpR.material.uniforms.hot.value=.3;
  // the pocket: full and cool when he is clean, short and red when somebody is about to land
  {const p=HR.pk,on=live&&D>0&&S.ph=='pass'&&!wrOn()&&!S.scr&&!S.play.qbd&&S.t>.5;p.visible=on;if(on){const v=clamp((pressure()-.9)/4.2,0,1);HR.pv+=(v-HR.pv)*(1-Math.exp(-8*dt));const u=p.material.uniforms;u.f.value=Math.max(.05,HR.pv);u.hot.value=HR.pv<.3?.5+.5*Math.sin(now*16):0;u.a.value=.9;p.position.set(S.qb.x,.034,-S.qb.y)}else HR.pv=1}
- hudGlass(dt,live);bookCards()}
+ hudGlass(dt,live);bookCards();if(S.ph=='pre'&&!home&&$('sheet').hidden)dyPre();else if(!$('sbt').hidden)$('sbt').hidden=true}
 // the glass: words over the man you are throwing to, and the buttons' own gauges
 // what the other sideline has written down about each play you are holding
 let bcK='';function bookCards(){const on=!home&&!G.poss&&S.ph=='pre'&&!$('pre').hidden&&G.book&&!$('plays').hidden&&Array.isArray(deck),B=[...$('plays').children];if(!on||!B.length||B.length!=deck.length){bcK='';return}const H=deck.map(P=>P&&P.n&&P.k!==undefined?Math.round(clamp(bkHeat(P),0,1)*5):0),k=H.join()+deck.map(p=>p&&p.n).join();if(k==bcK&&(!H.some(h=>h)||$('plays').querySelector('.bh')))return;bcK=k;B.forEach((b,i)=>{let e=b.querySelector('.bh');if(!H[i]){if(e)e.remove();return}if(!e){e=document.createElement('i');e.className='bh';b.append(e)}e.style.setProperty('--h',H[i]*20+'%');e.style.setProperty('--hc',H[i]>3?'#ff6a55':'#ffd21a');const s=b.querySelector('small');if(s&&H[i]>2)s.textContent=H[i]>3?'They know this one':'They have seen this'})}
