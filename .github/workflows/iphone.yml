@@ -1,0 +1,46 @@
+# Builds the iPhone app and plays through it on simulated iPhones. Nothing is sent to Apple.
+name: iPhone app
+on:
+  workflow_dispatch:
+  push:
+    paths: ['app/**', '.github/workflows/iphone.yml']
+# write is only for saving the test pictures on the iphone-check-pictures branch
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: xcodebuild -version && xcrun simctl list devices available | grep iPhone
+      - run: npm ci
+      - name: Build for the App Store without signing
+        run: |
+          npm run build
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination generic/platform=iOS -derivedDataPath build/release CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: .*App/|BUILD" 
+          APP=build/release/Build/Products/Release-iphoneos/App.app
+          du -sh "$APP"; ls "$APP"; test -f "$APP/PrivacyInfo.xcprivacy"; test ! -f "$APP/public/selftest.js"
+          plutil -p "$APP/Info.plist" | grep -E "DTSDKName|DTXcode|MinimumOS|ShortVersion|BundleIdentifier|DeviceFamily" 
+      - name: Build for the simulator
+        run: |
+          SELF_TEST=1 npm run build
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD"
+      - name: Play through it
+        run: bash simulate.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-check, path: app/build/shots }
+      - name: Save the pictures on their own branch
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          [ -d build/shots ] || exit 0
+          d=$(mktemp -d); cp -R build/shots/. "$d"; cd "$d"; for f in */*.png; do sips -Z 1300 "$f" >/dev/null; done
+          git init -q -b pics; git add .; git -c user.name=iphone-check -c user.email=iphone-check@users.noreply.github.com commit -qm "Pictures from $GITHUB_SHA"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" pics:iphone-check-pictures

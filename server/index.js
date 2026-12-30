@@ -12,7 +12,8 @@ export default {
     if (!online && (!m || (m[1] === 'match') !== (m[2].length === 32))) return env.ASSETS.fetch(req);
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('This address is only for live games.', { status: 426 });
     let from = ''; try { from = new URL(req.headers.get('Origin')).host } catch (e) {}
-    if (from !== url.host) return new Response('Not allowed', { status: 403 });
+    // the website itself, or the iPhone app, which serves its own files from capacitor://localhost
+    if (from !== url.host && req.headers.get('Origin') !== 'capacitor://localhost') return new Response('Not allowed', { status: 403 });
     return online ? env.LOBBY.get(env.LOBBY.idFromName('main')).fetch(req) : env.ROOMS.get(env.ROOMS.idFromName(m[2])).fetch(req);
   }
 };

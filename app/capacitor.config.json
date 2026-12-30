@@ -1,0 +1,8 @@
+{
+  "appId": "com.nohuddlefootball.app",
+  "appName": "No Huddle Football",
+  "webDir": "www",
+  "backgroundColor": "#080c13",
+  "ios": { "contentInset": "never", "scrollEnabled": false, "backgroundColor": "#080c13", "webContentsDebuggingEnabled": false },
+  "plugins": { "SplashScreen": { "launchShowDuration": 8000, "launchAutoHide": true, "launchFadeOutDuration": 250, "backgroundColor": "#0b1526", "showSpinner": false } }
+}
