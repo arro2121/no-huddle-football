@@ -80,8 +80,8 @@ function lineup(play,cov){
  const hold=mine?up('line')*.5-opu('rush')*.4:lerp(.35,1.15,hard)+X*KN.hold-up('rush')*.35;
  S.dl=[-4.4,-1.5,1.5,4.4].map((x,i)=>man(1,'dl',x,L+.8,5.5+de*.5,{beat:rnd(lerp(3.3,2.6,de),lerp(6,4.5,de))+hold,ol:S.ol[i<2?i:i+1]}));
  const lbY=c=='blitz'?2.4:c=='stuff'?2.8:4.8,lb=[-3.4,3.4].map(x=>man(1,'lb',x,L+lbY,7));
- const off=c=='press'?1.3:z?6.5:rnd(3,4.6),cb=[-12.6,12.6,-7.4].map((x,i)=>man(1,'cb',c=='stuff'&&i==2?-6:x*.98,Math.min(105,L+(i==2?(c=='stuff'?2.6:z?4.6:off):off)),cs));
- const sf=man(1,'s',c=='c2'?8:rnd(-2,2),Math.min(107,L+({blitz:9,stuff:9,c2:15}[c]||14)),cs+.1);
+ const off=c=='press'?1.3:z?6.5:live2()?3.8:rnd(3,4.6),cb=[-12.6,12.6,-7.4].map((x,i)=>man(1,'cb',c=='stuff'&&i==2?-6:x*.98,Math.min(105,L+(i==2?(c=='stuff'?2.6:z?4.6:off):off)),cs));
+ const sf=man(1,'s',c=='c2'?8:live2()?0:rnd(-2,2),Math.min(107,L+({blitz:9,stuff:9,c2:15}[c]||14)),cs+.1);
  if(mine&&G.hot&&G.hot[1]>1&&S.wr[G.hot[0]]){const w=S.wr[G.hot[0]];w.spd*=1.05;w.fire=1}
  S.db=[...cb,...lb,sf];
  // corners walk out to whoever they face, whatever the formation

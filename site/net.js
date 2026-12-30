@@ -237,9 +237,10 @@ function packG(){// in the middle of a play only the clock moves. The whole stat
  const o={sc:G.sc,p:G.poss,m:MP.msg||'',tm:[toLeft(1),toLeft(0)],tu:G.tu||0};for(const k of GK){const v=G[k]||0;if(k=='clock')o[k]=Math.round(v*10)/10;else if(v||k=='v')o[k]=typeof v=='number'?Math.round(v*100)/100:v}return o}
 // after the snap the other phone is told how the ball is being handed around, so it can show the same exchange
 const spOf=()=>{const P=S.play;return P?[P.rpo?1:P.fl?2:P.tp!==undefined?3:P.run!==undefined?4:0,P.run>0?1:-1,S.mesh?1:0,S.got?1:0,qk_(S.pl||0)]:0},plO=()=>MP&&G.poss?S.sp:S.play;
+const fmOf=P=>[P.f||'spread',P.run===undefined?0:P.run>0?1:-1,P.by>=0?P.by:-1,P.tp===undefined?'':P.tp,P.snk?1:0,P.run===undefined?0:1];
 function pack(){
  const P=[],X=[];S.all.forEach((p,i)=>{P.push(q2_(p.x*20),q2_(p.y*20),q2_(p.vx*10),q2_(p.vy*10));const f=[p.fall,p.stun,p.catch,p.arm,p.leap,p.dive||0,p.push?1:0];if(f.some(v=>v>0))X.push([i,...f.map(v=>Math.round((v||0)*50)/50)])});
- const b=S.ball,k=S.k,r=S.res,m={ph:PHS.indexOf(S.ph),t:qk_(S.t),P,X,sp:S.ph=='pass'||S.ph=='hand'||S.ph=='air'?spOf():0,r:ix(S.run),u:ix(S.u),rb:S.rb,sc:S.scr,ko:S.ko,bu:q1_(S.burst||0),d:S.dir||0,c:Math.round(performance.now()),rt:MP.it?[MP.it,Math.round(performance.now()-MP.ita)]:0,bk:S.wr[1].role=='rb'?1:0,ty:S.type,g:S.gap,w:S.wrap?1:0,tw:S.play&&S.play.tp!==undefined?1:0};
+ const b=S.ball,k=S.k,r=S.res,m={ph:PHS.indexOf(S.ph),t:qk_(S.t),P,X,sp:S.ph=='pass'||S.ph=='hand'||S.ph=='air'?spOf():0,r:ix(S.run),u:ix(S.u),rb:S.rb,sc:S.scr,ko:S.ko,bu:q1_(S.burst||0),d:S.dir||0,c:Math.round(performance.now()),rt:MP.it?[MP.it,Math.round(performance.now()-MP.ita)]:0,bk:S.wr[1].role=='rb'?1:0,cd:S.cad>0?1:0,fm:S.ph=='pre'&&S.play&&!S.play.fk&&!S.k&&!S.ko?fmOf(S.play):0,ty:S.type,g:S.gap,w:S.wrap?1:0,tw:S.play&&S.play.tp!==undefined?1:0};
  if(b)m.b=[b.x0,b.y0,b.z0,b.tx,b.ty,b.T,b.t,b.vz,b.x,b.y,b.z].map((v,i)=>i==5||i==6?qk_(v||0):Math.round((v||0)*100)/100).concat(ix(b.w),b.type||'');
  if(S.loose)m.l=[S.loose.x,S.loose.y,S.loose.z,S.loose.vx,S.loose.vz].map(v=>Math.round(v*100)/100);
  if(k)m.k=[k.type,k.stage,q1_(k.t),k.pow,k.ang,k.on?1:0];
@@ -296,11 +297,18 @@ function mpTick(dt){ // true when the play is being run on the other device
 function glide(dt){for(const p of S.all){p.x+=p.vx*dt;p.y+=p.vy*dt}}
 // Everything here aims at one thing: what you see never jumps. A message says where people were a moment ago. From that the
 // game works out where they are now, and bodies, ball and clock flow toward it with their own momentum.
+// Before the snap nobody follows the other phone step by step. It only says which formation it is in, and this phone sends every man
+// to the one spot he belongs in for that formation and the defense you called. The offense gets a moment to change its mind
+// before anyone moves again, and the other phone lines up by the same rules at the snap, so nobody has to shift when the ball moves
+function dSet_(fm,go_){const n=performance.now(),k=fm.join();if(k!==MP.fk0){MP.fk0=k;MP.ft=n}if(MP.fv!==G.v){MP.fv=G.v;MP.fa=fm;MP.fkey=''}else if(MP.fa.join()!==k&&(go_||n-MP.ft>=750))MP.fa=fm;
+ const key=MP.fa.join()+S.call+G.los;if(key===MP.fkey)return;MP.fkey=key;const[f,r,by,tp,snk,ru]=MP.fa,own=(S.u&&ix(S.u)),P={n:'',k:ru?'Run':'Short',f:FORMS[f]?f:'spread'};if(ru)P.run=r>=0?1:-1;if(by>=0&&by<4)P.by=by|0;if(tp!=='')P.tp=tp=='hb'?'hb':num(tp)|0;if(snk)P.snk=1;
+ const keep=S;let N;S=Object.assign({},keep);try{lineup(P,keep.call);N=S.all}finally{S=keep}
+ S.all.forEach((p,i)=>{const{ol,...q}=N[i],ph=p.ph;Object.assign(p,q);p.ph=ph;p.nx=p.sx=undefined;if(ol)p.ol=S.all[N.indexOf(ol)]});S.play=ru&&!(by>=0)?PLAYS[0]:PLAY0;if(own>=0)S.u=S.all[own]}
 const mineNow=()=>MP.jt&&performance.now()-MP.jt<380,ownD=p=>own_(p)||p&&p==S.u&&mineNow()&&LIVE.includes(S.ph)&&!(p.fall>0)&&!(p.stun>0)&&!p.push;
 function apply(m,dt){
  const s=m.s,ph=PHS[s.ph]||'pre',P=s.P;if(!Array.isArray(P)||P.length!=80)return;const fresh=m!=MP.lm;MP.lm=m;G.clock=num(m.g.clock,G.clock);if(fresh){G.los=clamp(num(m.g.los,G.los),1,99);G.first=num(m.g.first,G.first)}
  if(ph!='pre'&&S.ph=='pre'&&!$('pre').hidden){show({dfb:1});call('');MP.in.rdy=1}
- if(!!s.bk!=(S.wr[1].role=='rb')&&!s.ko&&!s.k){lineup(s.bk?PLAYS[0]:PLAY0);MP.hu=-9;snapRigs()}
+ if(ph=='pre'&&s.fm&&S.ph=='pre'&&!s.ko&&!s.k&&!S.k)dSet_(s.fm,s.cd);else if(!!s.bk!=(S.wr[1].role=='rb')&&!s.ko&&!s.k){if(ph=='pre'){lineup(s.bk?PLAYS[0]:PLAY0);MP.hu=-9}else{S.wr[1].role=s.bk?'rb':'wr';S.wr[1].bk=s.bk?1:0}}
  if(s.k&&!S.k){const t=s.k[0]=='punt'?'punt':'fg';kickLine(t);snapRigs();cut();show({dfb:1});call(G.pat?'Extra point':t=='fg'?'Field goal try':'They punt','')}
  // time first: both clocks run on, then lean gently toward the sender's
  MP.age=fresh?0:MP.age+dt;const stall=MP.age>.4,live=ph!='pre'&&ph!='dead';if(!stall){S.t+=dt;S.tt=(S.tt===undefined?S.t:S.tt)+dt;const b=S.ball;if(b&&S.ph=='air'){b.t+=dt;b.tt=(b.tt===undefined?b.t:b.tt)+dt}}
@@ -328,7 +336,7 @@ function apply(m,dt){
   const l=S.loose;if(l&&l.to){const f=1-Math.exp(-18*dt);l.to[0]+=num(l.vx)*dt;l.x+=(l.to[0]-l.x)*f;l.y+=(l.to[1]-l.y)*f;l.z+=(l.to[2]-l.z)*f}}
  if(S.ph=='dead')S.dt+=dt;if(S.joy&&own_(S.u))MP.jt=performance.now();touch_();{const w=MP.lw;if(w){const n=performance.now();if(S.ph!='run'||S.run!=w.R||S.u!=w.u||n>w.till||w.u.fall>0){MP.lw=null;w.u.sw=4}else{w.u.push=1;if(!S.wrap)S.wrap={n:1,me:1}}}}
  const nw=performance.now(),D=MP.pd;
- for(const p of S.all){if(p.nx===undefined)continue;
+ const set_=S.ph=='pre'&&s.fm&&!S.k&&!s.ko;if(set_)for(const p of S.all)p.sx=p.ow=undefined;else for(const p of S.all){if(p.nx===undefined)continue;
   // your own tap shows at once; the other phone's version of it catches up later
   if(D&&D.u==p){if(D.k=='leap'){p.leap=Math.max(0,.42-(nw-D.at)/1000)}else if(S.ph=='run'&&nw-D.at<320){p.dive=Math.max(.01,.32-(nw-D.at)/1000);p.fall=0;const e=1-Math.exp(-dt*20);p.vx+=(D.dx*13-p.vx)*e;p.vy+=(D.dy*13-p.vy)*e;p.x+=p.vx*dt;p.y+=p.vy*dt;continue}else if(S.ph=='run'&&!(p.fall>0)){p.fall=.9;p.dive=0}if(nw>D.till||S.u!=p||!LIVE.includes(S.ph))MP.pd=null}
   const W_=MP.lw;if(W_&&W_.u==p){const R=W_.R,e=1-Math.exp(-16*dt);p.x+=R.vx*dt+(R.x+W_.ox-p.x)*e;p.y+=R.vy*dt+(R.y+W_.oy-p.y)*e;p.vx+=(R.vx-p.vx)*e;p.vy+=(R.vy-p.vy)*e;p.ow=nw;p.sx=1;continue}
@@ -336,7 +344,7 @@ function apply(m,dt){
   if(ownD(p)){const j=S.joy;go(p,p.x+(j?j.x*6:0),p.y+(j?j.y*6:0),j?p.spd*1.06:0,dt,28);if(d>14){p.x=p.nx;p.y=p.ny}else{const e=1-Math.exp(-(.5+Math.max(0,d-3)*.9)*dt);p.x+=dx*e;p.y+=dy*e}p.sw=3.5;p.ow=nw;p.sx=1;continue}
   {const old=p.ow&&nw-p.ow<1200,snap_=(S.ph=='pass'||S.ph=='hand')&&S.t<1&&!S.ko;if(snap_&&d<10)p.sx=1;else if(d>(old?11:5)||p.sx===undefined&&S.ph!='pre'){p.sx=1;p.x=p.nx;p.y=p.ny;p.vx=p.nvx;p.vy=p.nvy;continue}}
   // a spring with just enough damping never overshoots; it is softer right after you let go of your man
-  p.sw=Math.min(9,(p.sw||9)+dt*14);const w=S.ph=='dead'?Math.min(8,p.sw):p.sw,ax=w*w*dx+2*w*(p.nvx-p.vx),ay=w*w*dy+2*w*(p.nvy-p.vy),a=hyp(ax,ay),k=a>120?120/a:1;p.vx+=ax*k*dt;p.vy+=ay*k*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}
+  p.sw=Math.min(9,(p.sw||9)+dt*14);const w=S.ph=='dead'?Math.min(8,p.sw):p.sw,ax=w*w*dx+2*w*(p.nvx-p.vx),ay=w*w*dy+2*w*(p.nvy-p.vy),a=hyp(ax,ay),k=a>120?120/a:1;p.vx+=ax*k*dt;p.vy+=ay*k*dt;if(S.t<1.6&&!S.ko&&(S.ph=='pass'||S.ph=='hand')){const v=hyp(p.vx,p.vy);if(v>11){p.vx*=11/v;p.vy*=11/v}}p.x+=p.vx*dt;p.y+=p.vy*dt}
  if(Array.isArray(m.ev))for(const e of m.ev)if(num(e.i)>MP.last){MP.last=e.i;if(e.e=='wrap'&&performance.now()-(MP.lwt||-9999)<900)continue;if(typeof e.e=='string'){const o={...e};if('p'in o)o.p=S.all[o.p]||null;ev.push(o)}}
 }
 // a tap on Hit or Pick moves your man right away instead of waiting for the message to go there and back

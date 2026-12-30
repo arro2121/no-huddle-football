@@ -223,7 +223,7 @@ h1{font-size:clamp(64px,21vw,118px);line-height:.82;margin-bottom:12px}.lg_{disp
 <div id="sty" hidden></div>
 <div id="sheet" class="res"><div></div></div>
 </div>
-<script>window.WEBSITE=1;window.GV="2026-12-30.7"</script><script src="three.min.js"></script>
+<script>window.WEBSITE=1;window.GV="2026-12-30.8"</script><script src="three.min.js"></script>
 <script>LD(.12,'Suiting up the players')</script>
 <script src="player.js"></script><script>LD(.24,'Running warmups')</script>
 <script src="moves.js"></script><script>LD(.34,'Painting the field')</script>
@@ -285,7 +285,7 @@ function flagCard(t,s,res){const f=$('flg');f.innerHTML=FLAG+`<div><b>${t}</b>${
 // one plain sentence: who did it, and what happens now
 function flagText(P,who){const th=['1st','2nd','3rd','4th'][G.down-1]+' down',y=Math.round(P.P),at=y==50?'the 50':'the '+(y>50?100-y:y),n=P.yd+(P.yd==1?' yard':' yards'),lv=MODE=='lv',nx=lv?'play it again':'still '+th;return`Called on the ${who}<br><em>${P.first?`Ball on ${at}, 1st down`:`${n} ${P.side=='d'?'closer':'back'}, ${nx}`}</em>`}
 function presnap(msg){{const h=S.hq&&!G.poss&&!G.fresh&&!G.pat;G.hu=h?Math.min(3,(G.hu||0)+1):0;S.hq=S.to=S.to2=0}low();$('flg').hidden=true;dropFlag();S.skip=0;$('lvg').hidden=true;
- S.fake=0;lineup();govern();S.k=null;ptr=null;$('joy').hidden=true;meter=null;plan=null;wait=0;
+ S.fake=0;if(MP){S.call=S.want='c3';MP.in.cov='c3'}lineup();govern();S.k=null;ptr=null;$('joy').hidden=true;meter=null;plan=null;wait=0;
  if(crOn()&&crWait())return;
  const mine=G.poss==0,nu=G.fresh;G.fresh=0;if(!MP)packS();else{MP.w8=0;MP.rdy=0;MP.in.rdy=0;S.joy=null}$('wxl').textContent=wx.n+(G.wind?', wind '+Math.abs(G.wind)+' mph':'');S.guess='';guess();$('aud').hidden=true;if(!rwB)clearRec();RP.on=0;$('rp').hidden=true;store();
  if(G.ko==1&&G.poss&&!MP&&!G.os&&!G.ot&&G.sc[0]<G.sc[1]&&G.clock<150){show({pre:1});$('plays').innerHTML='';$('hike').hidden=$('aud').hidden=true;$('four').hidden=false;$('fg').disabled=false;$('punt').hidden=false;$('fg').textContent='Kick it deep';$('punt').textContent='Onside kick';hud();$('dn').textContent='Your kickoff';$('bo').textContent='';cut();call('Your call','Go for the ball?');tip('');return}
@@ -310,7 +310,7 @@ function guess(){$('gs').querySelectorAll('button').forEach(b=>{const o=b.datase
 $('gs').onclick=e=>{const b=e.target.closest('button');if(b){S.guess=b.dataset.g;guess();tone(420,500,.05,.06)}};
 // four ways to defend; the exact coverage is chosen for you
 const DEFS=[{n:'Stop run',g:'run',c:['stuff']},{n:'Balanced',g:'',c:['c3','man']},{n:'Stop pass',g:'pass',c:['c2','press']},{n:'Blitz',g:'',c:['blitz']}];
-function setD(i){const d=deck[i];S.guess=d.g;lineup(S.play,d.c[rnd(d.c.length)|0]);$('hike').onclick()}
+function setD(i){const d=deck[i],c=d.c[rnd(d.c.length)|0];S.guess=d.g;if(MP)S.call=c;else lineup(S.play,c);$('hike').onclick()}
 // nobody is still jogging to his spot when the ball is snapped
 const gapNow=()=>{let m=0;S.all.forEach((p,i)=>{if(!p.gone)m=Math.max(m,rigOf(i).gap||0)});return m};
 function cadence(dt){S.cad-=dt;if(S.cad<=0||gapNow()<.9){S.cad=0;S.cdn=1;$('hike').onclick()}}
@@ -318,7 +318,7 @@ function pick(i){if(G.poss==0){lineup(deck[i],S.want);tip(sayOf(S.play))}else li
 const setOff=()=>{if(!MP)S.all.forEach((p,i)=>{const q=rigOf(i),x=q.rx-p.x,y=q.ry_-p.y,l=hyp(x,y);if(!p.gone&&l>.02&&l<4&&p.role!='qb'){p.x=q.rx;p.y=(p.team?Math.max:Math.min)(q.ry_,p.y+(p.team?-.02:.02))}})};
 const tap=(el,f)=>{el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();audio();f(e)});el.addEventListener('keydown',e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();f(e)}})};
 $('plays').onclick=e=>{const b=e.target.closest('button');if(b){audio();if(G.poss)setD(+b.dataset.i);else pick(+b.dataset.i);tone(420,500,.05,.06)}};
-$('hike').onclick=()=>{audio();tip('');call('');if(S.cad>0||lvStart())return;const m=G.poss==0;if(m&&!MP&&!S.cdn&&gapNow()>2.2){S.cad=1.5;return show({})}
+$('hike').onclick=()=>{audio();tip('');call('');if(S.cad>0||lvStart())return;const m=G.poss==0;if(m&&!S.cdn&&gapNow()>2.2){S.cad=1.5;return show({})}
  if(m){save.seen.off=1;if(wrOn())save.seen.wr2=(save.seen.wr2||0)+1;store();if(MP){S.call=MP.cov||'c3';lineup(S.play,S.call);S.guess=MP.g||''}types();setOff();snap();show(S.ph=='pass'?{thr:1,foc:1}:{foc:1})}
  else if(MP){MP.in.cov=S.call;MP.in.g=S.guess;MP.in.rdy=1;show({dfb:1});tip('Waiting for the snap')}
  else{const c=S.call;S.fake=Math.random()<.55?(Math.random()<.5?-1:1):0;lineup(plan,c);show({dfb:1});wait=save.seen.def?.75:2.4;if(!save.seen.def)tip('Drag anywhere to move the player in the gold ring');save.seen.def=1;store()}};
