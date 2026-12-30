@@ -72,8 +72,10 @@ const nhOk=()=>{const e=S.res;if(home||MP||RP.on||!S||S.ph!='dead'||G.poss||!e||
 function nhBtn(){const b=$('nh'),o=!!nhOk();if(b.hidden==o)b.hidden=!o;if(o&&!nhBtn.s){nhBtn.s=1;if((save.seen.nh||0)<2){save.seen.nh=(save.seen.nh||0)+1;$('nhs').textContent='Tire the defense'}else $('nhs').textContent=G.hu?'Tempo '+Math.min(3,G.hu+1):'Keep going'}else if(!o)nhBtn.s=0}
 // the timeout button shows after a play that leaves the clock running, once stopping it is worth something
 const toOk=()=>{const e=S&&S.res;if(home||RP.on||!S||S.ph!='dead'||!e||S.hq||S.to||S.skip||S.k||S.ko||G.pat||S.pen||crOn()||!toMode()||!/^(tackle|sack)$/.test(e.type)||e.fair||e.y<=0)return 0;const L=G.sc[0]-G.sc[1];return G.clock>4&&toLeft(0)>0&&(G.clock<100&&(L<0||L==0&&(!G.poss||G.down>2||G.clock<60))||MODE=='ar'&&G.clock<60)};
-function toBtn(){const b=$('to'),o=!!toOk();if(b.hidden==o){b.hidden=!o;if(o)$('tos').textContent=toLeft(0)+' left'}if(o)b.classList.toggle('up',!$('nh').hidden)}
-function toGo(){if(!toOk())return;audio();S.to=1;S.skip=1;RP.want=0;call('');buzz(10);toBtn()}
+// worth a moment's pause: someone could want to stop the clock here
+const toPause=()=>{if(toOk())return 1;const e=S&&S.res;if(!MP||G.poss||!e||!toMode()||G.pat||S.ko||S.k||S.pen||G.clock>=100||!/^(tackle|sack)$/.test(e.type)||e.y<=0)return 0;const L=G.sc[0]-G.sc[1];return L>=0&&toLeft(1)>0};
+function toBtn(){const b=$('to'),o=!!toOk();if(b.hidden==o){b.hidden=!o;if(o)$('tos').textContent=toLeft(0)+' left'}if(o){b.classList.toggle('up',!$('nh').hidden);b.classList.toggle('hi',!$('dfb').hidden&&$('dfb').offsetHeight>0)}}
+function toGo(){if(!toOk())return;audio();if(MP&&G.poss){S.to=1;MP.in.to=G.v+1;send(1);buzz(10);pop('Timeout');return toBtn()}S.to=1;S.skip=1;RP.want=0;call('');buzz(10);toBtn()}
 $('to').onclick=toGo;
 function nhGo(){if(!nhOk())return;audio();S.hq=1;S.skip=1;RP.want=0;save.seen.nh=9;call('');buzz(10);nhBtn()}
 $('nh').onclick=nhGo;

@@ -469,7 +469,7 @@ function onside(){G.ko=0;G.los=6;G.first=100;G.down=1;lineup(PLAY0,'c3');const g
  S.loose={x:g*1,y:65,z:.2,vx:g*rnd(2.2,3.6),vy:-rnd(OSV-1.1,OSV+1.1),vz:rnd(6.2,7.4),t:-.5};S.ball=null;pickNear(g*6,58)}
 const kickoff=p=>{give(p,35);G.ko=1};
 function give(p,los){G.poss=p;G.los=clamp(los,1,99);G.down=1;G.first=Math.min(100,G.los+10);G.fresh=1}
-function after(){
+function after(){G.tu=0;
  if(S.pen&&S.pen.acc)return enforce();
  const r=S.res,p=G.poss,L=G.los,lead=G.sc[p]-G.sc[1-p];let msg='';
  if(G.pat){if(r.type=='td')G.sc[p]+=2;else if(r.type=='fg'&&r.good)G.sc[p]+=1;G.pat=0;kickoff(1-p)}
@@ -485,9 +485,10 @@ function after(){
  const tie=G.sc[0]==G.sc[1];if(G.ot&&!tie||G.clock<=0&&!tie)return{over:1,msg};if(G.clock<=0&&!G.ot){G.ot=1;return{msg:'Overtime. Next score wins'}}return{msg};
 }
 // ---- timeouts: three each. Yours is a button late in the game; the other team spends theirs when you try to run out the clock ----
-const toMode=()=>!MP&&!G.ot&&/^(run|fr|vd|mo|ex|)$/.test(MODE)||arOn('drill'),toLeft=t=>(G.tmo||(G.tmo=[3,3]))[t];
-function toUse(p,lead){if(!toMode())return 0;if(S.to){G.tmo[0]--;const n=G.tmo[0];G.tn=['Timeout',n?n+' left':'That was your last one'];return 1}
- if(!p&&lead>0&&lead<=16&&G.clock<100&&toLeft(1)&&MODE!='ar'&&!crOn()){G.tmo[1]--;const n=G.tmo[1];G.tn=[foe()[0]+' call timeout',n?n+' left':'That was their last one'];return 1}return 0}
+const toMode=()=>!G.ot&&(!!MP||/^(run|fr|vd|mo|ex)$/.test(MODE))||arOn('drill'),toLeft=t=>(G.tmo||(G.tmo=[3,3]))[t];
+function toUse(p,lead){if(!toMode())return 0;if(S.to){G.tmo[0]--;const n=G.tmo[0];G.tn=['Timeout',n?n+' left':'That was your last one'];G.tu=1;return 1}
+ if(S.to2&&toLeft(1)>0){const n=--G.tmo[1];G.tn=[MP.n+' calls timeout',n?n+' left':'That was their last one'];G.tu=2;return 1}
+ if(!MP&&!p&&lead>0&&lead<=16&&G.clock<100&&toLeft(1)&&MODE!='ar'&&!crOn()){G.tmo[1]--;const n=G.tmo[1];G.tn=[foe()[0]+' call timeout',n?n+' left':'That was their last one'];return 1}return 0}
 const PLAY0=PLAYS.find(p=>p.n=='Smash');
 function aiCall(){if(G.pat&&G.poss)return G.sc[1]-G.sc[0]==-2||G.sc[1]-G.sc[0]==-5&&G.clock<90?PLAYS[[10,12,17,0][rnd(4)|0]]:'fg'; // the computer picks its play, or its defense
  const go_=G.first-G.los,late=G.clock<75,behind=G.sc[1]<G.sc[0];

@@ -159,6 +159,8 @@ export class Lobby extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS bots(id TEXT PRIMARY KEY, p TEXT NOT NULL, t INT NOT NULL)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS byr ON players(r DESC)');
     if (!this.sql.exec('PRAGMA table_info(players)').toArray().some(c => c.name === 'pl')) this.sql.exec('ALTER TABLE players ADD COLUMN pl INT NOT NULL DEFAULT 0');
+    // st: wins in a row. pk: the best rating reached against people
+    if (!this.sql.exec('PRAGMA table_info(players)').toArray().some(c => c.name === 'st')) { this.sql.exec('ALTER TABLE players ADD COLUMN st INT NOT NULL DEFAULT 0'); this.sql.exec('ALTER TABLE players ADD COLUMN pk REAL NOT NULL DEFAULT 0') }
   }
   at(w) { return w.deserializeAttachment() || {} }
   live() { return this.ctx.getWebSockets().filter(w => w.readyState === 1 && !this.at(w).gone) }
@@ -166,9 +168,10 @@ export class Lobby extends DurableObject {
   row(id) { return this.sql.exec('SELECT * FROM players WHERE id=?', id).toArray()[0] }
   card(p) {
     const n = p.w + p.l, k = n ? this.sql.exec('SELECT COUNT(*) c FROM players WHERE w+l>0 AND r>?', p.r).one().c + 1 : 0;
-    return { name: p.name, r: Math.round(p.r), w: p.w, l: p.l, rank: k, pl: p.pl };
+    return { name: p.name, r: Math.round(p.r), w: p.w, l: p.l, rank: k, pl: p.pl, st: p.st, pk: Math.round(p.pk) };
   }
-  count() { const n = this.live().filter(w => this.at(w).id).length; for (const w of this.live()) this.tell(w, { on: n }) }
+  // how many are online, and how many of them are waiting for a match right now
+  count() { const L = this.live().filter(w => this.at(w).id), n = L.length, q = L.filter(w => this.at(w).q).length; for (const w of L) this.tell(w, { on: n, w: q - (this.at(w).q ? 1 : 0) }) }
   async fetch() {
     if (this.live().length > 2000) return new Response('Busy', { status: 503 });
     const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server); server.serializeAttachment({});
@@ -186,8 +189,10 @@ export class Lobby extends DurableObject {
       for (const w of this.live()) if (w !== ws && this.at(w).id === id) { w.serializeAttachment({ gone: 1 }); try { w.close(4001, 'replaced') } catch (e) {} }
       ws.serializeAttachment({ id, q: 0 }); this.tell(ws, { me: this.card(this.row(id)) }); this.top(ws); return this.count();
     }
-    if (m.a === 'find') { ws.serializeAttachment({ id: at.id, q: now }); return this.pair(ws) }
-    if (m.a === 'stop') return ws.serializeAttachment({ id: at.id, q: 0 });
+    // m: 'quick' goes straight to kickoff, 'draft' picks teams first. Phones with an older copy of the game send neither and always draft
+    if (m.a === 'find') { ws.serializeAttachment({ id: at.id, q: at.q || now, m: m.m === 'quick' || m.m === 'draft' ? m.m : '' }); await this.pair(ws); return this.count() }
+    if (m.a === 'stop') { ws.serializeAttachment({ id: at.id, q: 0 }); return this.count() }
+    if (m.a === 'again') return this.again(ws, at, m, now);
     if (m.a === 'top') { this.tell(ws, { me: this.card(this.row(at.id)) }); return this.top(ws) }
     // three bot games set the starting rating, once, before any ranked game. The top tiers have to be earned against people
     if (m.a === 'place') { if (Number.isInteger(m.r)) this.sql.exec('UPDATE players SET r=?, pl=1 WHERE id=? AND pl=0 AND w+l=0', Math.min(1200, Math.max(800, m.r)), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
@@ -211,16 +216,30 @@ export class Lobby extends DurableObject {
     if (m.a === 'name') { this.sql.exec('UPDATE players SET name=? WHERE id=?', newName(), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
   }
   top(ws) { this.tell(ws, { top: this.sql.exec('SELECT name,r,w,l FROM players WHERE w+l>0 ORDER BY r DESC, w DESC LIMIT 25').toArray().map(p => [p.name, Math.round(p.r), p.w, p.l]) }) }
-  // the closest rating in the waiting line
+  // the closest rating in the waiting line, and someone who wants the same kind of match before anyone else
   async pair(ws) {
-    const me = this.row(this.at(ws).id), L = this.live().filter(w => w !== ws && this.at(w).q && this.at(w).id !== me.id).map(w => ({ w, p: this.row(this.at(w).id) })).filter(x => x.p).sort((a, b) => Math.abs(a.p.r - me.r) - Math.abs(b.p.r - me.r));
+    const mine = this.at(ws), me = this.row(mine.id), off = x => this.at(x.w).m === mine.m ? 0 : 1;
+    const L = this.live().filter(w => w !== ws && this.at(w).q && this.at(w).id !== me.id).map(w => ({ w, p: this.row(this.at(w).id) })).filter(x => x.p).sort((a, b) => off(a) - off(b) || Math.abs(a.p.r - me.r) - Math.abs(b.p.r - me.r));
     if (!L.length) return;
-    const o = L[0], id = hex(16), seats = [{ t: hex(12) }, { t: hex(12) }], ids = [o.p.id, me.id];
-    o.w.serializeAttachment({ id: ids[0], q: 0 }); ws.serializeAttachment({ id: ids[1], q: 0 });
+    // two different wishes: whoever has waited longer gets theirs
+    const o = L[0], om = this.at(o.w).m; return this.open(o.w, o.p, ws, me, om && mine.m ? om : 'draft');
+  }
+  async open(wa, a, wb, b, mode) {
+    const id = hex(16), seats = [{ t: hex(12) }, { t: hex(12) }], ids = [a.id, b.id], W = [wa, wb];
+    W.forEach((w, p) => w.serializeAttachment({ id: ids[p], q: 0 }));
     this.sql.exec('DELETE FROM matches WHERE t<?', Date.now() - 86400000); this.sql.exec('INSERT INTO matches VALUES(?,?,?,?,NULL)', id, ids[0], ids[1], Date.now());
     await this.env.ROOMS.get(this.env.ROOMS.idFromName(id)).setup({ id, seats });
-    const C = [this.card(o.p), this.card(me)], first = crypto.getRandomValues(new Uint8Array(1))[0] & 1;
-    [o.w, ws].forEach((w, p) => this.tell(w, { m: { id, t: seats[p].t, f: p === first ? 1 : 0, me: C[p], opp: C[1 - p] } }));
+    const C = [this.card(a), this.card(b)], first = crypto.getRandomValues(new Uint8Array(1))[0] & 1;
+    W.forEach((w, p) => this.tell(w, { m: { id, t: seats[p].t, f: p === first ? 1 : 0, md: mode, me: C[p], opp: C[1 - p] } }));
+  }
+  // rematch: opens a new match once both players of a finished one have asked for it
+  async again(ws, at, m, now) {
+    if (typeof m.id !== 'string' || !/^[a-f0-9]{32}$/.test(m.id)) return;
+    const g = this.sql.exec('SELECT * FROM matches WHERE id=?', m.id).toArray()[0]; if (!g || (g.a !== at.id && g.b !== at.id)) return;
+    const them = g.a === at.id ? g.b : g.a, o = this.live().find(w => this.at(w).id === them), x = o && this.at(o);
+    if (!o) return this.tell(ws, { rn: m.id });
+    if (x.ag === m.id && now - x.at < 60000) { const a = this.row(them), b = this.row(at.id); if (a && b) { await this.open(o, a, ws, b, m.m === 'quick' ? 'quick' : 'draft'); return this.count() } }
+    ws.serializeAttachment({ id: at.id, q: 0, ag: m.id, at: now }); this.tell(o, { ra: m.id });
   }
   // called by the match room only. win: 0 or 1 for the seat that won, .5 for a tie, null when it does not count
   finish(id, win) {
@@ -232,7 +251,7 @@ export class Lobby extends DurableObject {
     const s = win === 0 ? 1 : win === 1 ? 0 : .5, ex = 1 / (1 + 10 ** ((b.r - a.r) / 400)), K = p => p.w + p.l < 10 ? 48 : 28;
     const d = counts ? [K(a) * (s - ex), K(b) * (ex - s)] : [0, 0];
     this.sql.exec('UPDATE matches SET win=? WHERE id=?', win, id);
-    if (counts) [a, b].forEach((p, i) => { const x = i ? 1 - s : s; this.sql.exec('UPDATE players SET r=MAX(100,r+?), w=w+?, l=l+?, t=? WHERE id=?', d[i], x === 1 ? 1 : 0, x === 0 ? 1 : 0, Date.now(), p.id) });
+    if (counts) [a, b].forEach((p, i) => { const x = i ? 1 - s : s; this.sql.exec('UPDATE players SET r=MAX(100,r+?), w=w+?, l=l+?, t=?, st=CASE WHEN ?=1 THEN st+1 WHEN ?=0 THEN 0 ELSE st END, pk=MAX(pk,r+?) WHERE id=?', d[i], x === 1 ? 1 : 0, x === 0 ? 1 : 0, Date.now(), x, x, d[i], p.id) });
     // anyone already back on the rankings page sees the new number there too
     for (const w of this.live()) { const id = this.at(w).id; if (id === a.id || id === b.id) { this.tell(w, { me: this.card(this.row(id)) }); this.top(w) } }
     return [a, b].map((p, i) => { const x = i ? 1 - s : s, c = this.card(this.row(p.id)); return { win: x, d: c.r - Math.round(p.r), same: counts ? 0 : 1, me: c } });
