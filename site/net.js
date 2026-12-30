@@ -4,7 +4,7 @@
 let MP=null,ROOM=null,lob={on:0};
 const nick=t=>String(t||'').replace(/[^A-Za-z0-9 ]/g,'').trim().slice(0,12);
 const roomUp=(async()=>{try{ROOM=await window.claude?.use?.('room')||null}catch(e){ROOM=null}return ROOM})();
-const PHS=['pre','pass','hand','air','run','ret','loose','kick','dead'],q1_=v=>Math.round(v*20)/20,q4_=v=>Math.round(v*4)/4,qk_=v=>Math.round(v*1000)/1000;
+const PHS=['pre','pass','hand','air','run','ret','loose','kick','dead'],q1_=v=>Math.round(v*20)/20,q4_=v=>Math.round(v*4)/4,q2_=v=>Math.round(v*2)/2,qk_=v=>Math.round(v*1000)/1000;
 const ix=p=>p?S.all.indexOf(p):-1;
 
 // ---- the screen where two people find each other ----
@@ -60,7 +60,7 @@ function wsRoom(code,how,cb,far){
  const hb=setInterval(()=>{push();if(cut&&them&&now_()-rat>2500){bye();them=null;say()}},250);
  // phones cut the line while another app is open, so dial again on the way back
  let hid=0;const vis=()=>{if(document.hidden)hid=Date.now();else if(hid&&!dead&&open&&Date.now()-hid>2500){hid=0;t0=0;const o=ws;link('back');try{o.close()}catch(e){}}};document.addEventListener('visibilitychange',vis);link(how);
- const R={code,raw:o=>{if(up_())ws.send(JSON.stringify(o))},net:()=>({ms:rtt/2,direct:direct()}),presence:async x=>{for(const k in x)x[k]===null?delete me[k]:me[k]=x[k];const w=(direct()?14:28)-(now_()-at);if(w<=0){clearTimeout(tm);push()}else if(!tm)tm=setTimeout(push,w)},
+ const R={code,raw:o=>{if(up_())ws.send(JSON.stringify(o))},net:()=>({ms:rtt/2,direct:direct()}),presence:async(x,fast)=>{for(const k in x)x[k]===null?delete me[k]:me[k]=x[k];const w=(direct()||fast?12:26)-(now_()-at);if(w<=0){clearTimeout(tm);push()}else if(!tm)tm=setTimeout(push,w)},
   peers:()=>[{peer:'me',sameTab:true,kind:'viewer',presence:me,updatedAt:now_()},...(them?[them]:[])],
   onPeers:(f,g)=>{const q=[f,g];L.add(q);return()=>L.delete(q)},join:async()=>R,leave:async()=>{if(dead)return;dead=1;document.removeEventListener('visibilitychange',vis);clearInterval(hb);clearTimeout(tm);if(ROOM==R)ROOM=null;bye();try{ws.close(4000)}catch(e){}}};
  return R}
@@ -232,36 +232,43 @@ function closeMP(){MP=null;vsOff();suStop()}
 
 // ---- sending ----
 const GK=['clock','los','first','down','pat','ko','ot','wind','fresh','fd','v','over','kx','ky','kz','kT','ksx','ksy','kl'];
-function packG(){const o={sc:G.sc,p:G.poss,m:MP.msg||'',tm:[toLeft(1),toLeft(0)],tu:G.tu||0};for(const k of GK)o[k]=k=='clock'?Math.round(G[k]*10)/10:G[k]||0;return o}
+function packG(){// in the middle of a play only the clock moves. The whole state still goes out a few times a second, and always between plays
+ if(S.ph!='pre'&&S.ph!='dead'&&S.t>1.2&&!G.over&&(MP.gk=(MP.gk||0)+1)%8)return{v:G.v,clock:Math.round(G.clock*10)/10,los:q2_(G.los*20)/20,first:q2_(G.first*20)/20};
+ const o={sc:G.sc,p:G.poss,m:MP.msg||'',tm:[toLeft(1),toLeft(0)],tu:G.tu||0};for(const k of GK){const v=G[k]||0;if(k=='clock')o[k]=Math.round(v*10)/10;else if(v||k=='v')o[k]=typeof v=='number'?Math.round(v*100)/100:v}return o}
 // after the snap the other phone is told how the ball is being handed around, so it can show the same exchange
 const spOf=()=>{const P=S.play;return P?[P.rpo?1:P.fl?2:P.tp!==undefined?3:P.run!==undefined?4:0,P.run>0?1:-1,S.mesh?1:0,S.got?1:0,qk_(S.pl||0)]:0},plO=()=>MP&&G.poss?S.sp:S.play;
 function pack(){
- const P=[],X=[];S.all.forEach((p,i)=>{P.push(q4_(p.x*20),q4_(p.y*20),q4_(p.vx*10),q4_(p.vy*10));const f=[p.fall,p.stun,p.catch,p.arm,p.leap,p.dive||0,p.push?1:0];if(f.some(v=>v>0))X.push([i,...f.map(v=>Math.round((v||0)*50)/50)])});
+ const P=[],X=[];S.all.forEach((p,i)=>{P.push(q2_(p.x*20),q2_(p.y*20),q2_(p.vx*10),q2_(p.vy*10));const f=[p.fall,p.stun,p.catch,p.arm,p.leap,p.dive||0,p.push?1:0];if(f.some(v=>v>0))X.push([i,...f.map(v=>Math.round((v||0)*50)/50)])});
  const b=S.ball,k=S.k,r=S.res,m={ph:PHS.indexOf(S.ph),t:qk_(S.t),P,X,sp:S.ph=='pass'||S.ph=='hand'||S.ph=='air'?spOf():0,r:ix(S.run),u:ix(S.u),rb:S.rb,sc:S.scr,ko:S.ko,bu:q1_(S.burst||0),d:S.dir||0,c:Math.round(performance.now()),rt:MP.it?[MP.it,Math.round(performance.now()-MP.ita)]:0,bk:S.wr[1].role=='rb'?1:0,ty:S.type,g:S.gap,w:S.wrap?1:0,tw:S.play&&S.play.tp!==undefined?1:0};
  if(b)m.b=[b.x0,b.y0,b.z0,b.tx,b.ty,b.T,b.t,b.vz,b.x,b.y,b.z].map((v,i)=>i==5||i==6?qk_(v||0):Math.round((v||0)*100)/100).concat(ix(b.w),b.type||'');
  if(S.loose)m.l=[S.loose.x,S.loose.y,S.loose.z,S.loose.vx,S.loose.vz].map(v=>Math.round(v*100)/100);
  if(k)m.k=[k.type,k.stage,q1_(k.t),k.pow,k.ang,k.on?1:0];
- if(S.ph=='dead'&&r){const{p,...q}=r;m.e={...q,p:ix(p)}}
+ if(S.ph=='dead'&&r){const{p,...q}=r;for(const k in q)if(typeof q[k]=='number')q[k]=Math.round(q[k]*100)/100;m.e={...q,p:ix(p)}}for(const k in m)if(m[k]===0&&k!='ph'&&k!='t'&&k!='u'&&k!='r'&&k!='c')delete m[k]
  return m}
 // while your thumb is down, your own phone decides where your defender is; the other phone follows it
 const LIVE=['pass','hand','air','run'],own_=p=>p&&p==S.u&&S.joy&&LIVE.includes(S.ph)&&!(p.fall>0)&&!(p.stun>0)&&!p.push;
 function send(force){if(!MP)return;const n=performance.now();const N=MP.R.net&&MP.R.net();if(!force&&n-MP.tx<(N&&N.direct?14:30))return;MP.tx=n;if(N&&N.ms>0)MP.lat+=(Math.min(N.ms/1000,.12)-MP.lat)*.08;if(G.poss){const u=S.u;MP.in.t=Math.round(n);MP.in.p=own_(u)?[ix(u),Math.round(u.x*20),Math.round(u.y*20),Math.round(u.vx*10),Math.round(u.vy*10)]:0}
- if(G.poss==0||G.over)MP.R.presence({gm:{g:packG(),s:pack(),ev:MP.ring},in:null,bx:myBox()}).catch(()=>{});
- else MP.R.presence({...(MP.keep?{gm:MP.keep}:{gm:null}),in:{v:G.v,...MP.in}}).catch(()=>{})}
+ if(G.poss==0||G.over)MP.R.presence({gm:{g:packG(),s:pack(),ev:MP.ring.map(({at_,...o})=>o)},in:null,bx:myBox(),...(MP.met&&S.ph!='dead'?{su:null}:{})}).catch(()=>{});
+ else MP.R.presence({...(MP.keep?{gm:MP.keep}:{gm:null}),in:{v:G.v,...MP.in},...(MP.met?{su:null}:{})},MP.now_).catch(()=>{})}
 // what just happened, numbered, so the other side plays each sound and call once
-function logEv(){if(!MP||G.poss)return;for(const e of ev){const o={...e,i:++MP.ri};if(o.p&&typeof o.p=='object')o.p=ix(o.p);for(const k in o)if(o[k]&&typeof o[k]=='object')delete o[k];else if(typeof o[k]=='number')o[k]=Math.round(o[k]*100)/100;MP.ring.push(o)}while(MP.ring.length>7)MP.ring.shift()}
+function logEv(){if(!MP||G.poss)return;for(const e of ev){const o={...e,i:++MP.ri};if(o.p&&typeof o.p=='object')o.p=ix(o.p);for(const k in o)if(o[k]&&typeof o[k]=='object')delete o[k];else if(typeof o[k]=='number')o[k]=Math.round(o[k]*100)/100;o.at_=performance.now();MP.ring.push(o)}while(MP.ring.length>7||MP.ring.length&&performance.now()-MP.ring[0].at_>1500)MP.ring.shift()}
 
 // ---- receiving ----
 const num=(v,d=0)=>typeof v=='number'&&isFinite(v)?v:d;
-function poll(){const p=MP.R.peers().find(p=>p.peer==MP.opp);if(p&&(p.updatedAt!=MP.ua)){MP.ua=p.updatedAt;MP.seen=performance.now()}
+function poll(){const p=MP.R.peers().find(p=>p.peer==MP.opp);if(p&&p.presence&&(p.presence.gm||p.presence.in))MP.met=1;if(p&&(p.updatedAt!=MP.ua)){MP.ua=p.updatedAt;MP.seen=performance.now()}
  if(p&&p.presence&&p.presence.lv){gone('They left');return null}const idle=performance.now()-MP.seen;if(idle>30000||!p&&idle>12000){gone('They left');return null}MP.lag=idle>4000;return p?p.presence:null}
-function adopt(g){ // the other side finished a play: take over their result, seen from this side
- const o={sc:[num(g.sc&&g.sc[1]),num(g.sc&&g.sc[0])],poss:g.p?0:1};for(const k of GK)o[k]=num(g[k]);o.los=clamp(o.los,1,99);Object.assign(G,o);G.two=0;MP.keep=null;MP.ring=[];MP.ri=0;MP.last=0;MP.in.rdy=0;MP.in.a=MP.in.w=MP.sa=MP.sw=0;MP.in.p=0;MP.hu=-9;if(Array.isArray(g.tm))G.tmo=[clamp(num(g.tm[0],3)|0,0,3),clamp(num(g.tm[1],3)|0,0,3)];if(g.tu==1||g.tu==2){const m=g.tu==2,n=G.tmo[m?0:1];G.tn=[m?'Timeout':MP.n+' calls timeout',n?n+' left':m?'That was your last one':'That was their last one']}S.run=null;S.loose=null;S.ph='pre';hud();if(G.over)finish();else presnap(nickMsg(g.m))}
+function adopt(g){if(!Array.isArray(g.sc))return; // the other side finished a play: take over their result, seen from this side
+ const o={sc:[num(g.sc&&g.sc[1]),num(g.sc&&g.sc[0])],poss:g.p?0:1};for(const k of GK)o[k]=num(g[k]);o.los=clamp(o.los,1,99);Object.assign(G,o);G.two=0;MP.keep=null;MP.ring=[];MP.ri=0;MP.last=0;MP.in.rdy=0;MP.in.a=MP.in.w=MP.sa=MP.sw=0;MP.in.p=0;MP.in.tc=0;MP.tcs=MP.tcn=0;MP.lw=null;MP.hu=-9;if(Array.isArray(g.tm))G.tmo=[clamp(num(g.tm[0],3)|0,0,3),clamp(num(g.tm[1],3)|0,0,3)];if(g.tu==1||g.tu==2){const m=g.tu==2,n=G.tmo[m?0:1];G.tn=[m?'Timeout':MP.n+' calls timeout',n?n+' left':m?'That was your last one':'That was their last one']}S.run=null;S.loose=null;S.ph='pre';hud();if(G.over)finish();else presnap(nickMsg(g.m))}
 const nickMsg=m=>['Safety','Turnover on downs','Overtime. Next score wins'].includes(m)?m:'';
+// The other phone decides every tackle, but it hears about yours late. So the moment you reach the runner on your own screen you
+// hang on to him right here, and the claim goes out with where you had him. The other phone puts you there and plays on from that
+function touch_(){const u=S.u,R=S.run;if(S.ph!='run'||!R||!u||u==R||S.ko&&S.t<.3||u.fall>0||u.stun>0||u.push||MP.lw||performance.now()-(MP.lwt||-9999)<650)return;const dx=u.x-R.x,dy=u.y-R.y,d=hyp(dx,dy);if(d>1.22||!(S.joy||mineNow()||MP.pd))return;
+ const n=performance.now(),k=d>.05?Math.min(1,.62/d):1;MP.lwt=n;MP.lw={u,R,ox:dx*k,oy:dy*k,at:n,till:n+Math.min(560,260+2300*(MP.lat||.05))};MP.pd=null;MP.in.tc=[(MP.tcn=(MP.tcn||0)+1),Math.round(dx*20)/20,Math.round(dy*20)/20,ix(u)];ev.push({e:'wrap',x:R.x,y:R.y,me:1});send(1)}
 function remoteDefense(pr,dt){ // the ball is ours: their thumb moves one defender
  const i=pr&&pr.in;if(!i||i.v!=G.v)return;const c=CALLS[i.cov]?i.cov:'c3';MP.cov=c;MP.rdy=!!i.rdy;MP.g=i.g=='run'||i.g=='pass'?i.g:'';
  if(Array.isArray(i.j)){const x=num(i.j[0]),y=num(i.j[1]),l=Math.max(1,hyp(x,y));S.joy={x:x/l,y:y/l}}else S.joy=null;
  if(i.to===G.v+1&&S.ph=='dead'&&!S.to2&&toMode()&&toLeft(1)>0&&toPause()){S.to2=1;S.skip=1}
+ if(Array.isArray(i.tc)&&num(i.tc[0])>(MP.tcs||0)){MP.tcs=num(i.tc[0]);const d=S.all[i.tc[3]],R=S.run,rx=num(i.tc[1],9),ry=num(i.tc[2],9);if(S.ph=='run'&&R&&d&&d.team&&d!=R&&!d.wr&&!d.gone&&!(d.fall>0)&&!(d.stun>0)&&hyp(rx,ry)<1.4){const far=hyp(d.x-R.x,d.y-R.y);if(far<1.6+9*Math.min(.3,(MP.lat||.05)*2+.06)){d.x=R.x+rx*.8;d.y=R.y+ry*.8;d.push=0;if(d.ol)d.beat=Math.min(d.beat,S.t);S.grace=Math.min(S.grace,-.01)}}}
  if(i.t!==MP.it){MP.it=num(i.t);MP.ita=performance.now()}
  if(i.w>MP.sw){MP.sw=i.w;const d=S.all[i.s];if(d&&d.team&&!d.gone&&S.ph!='pre'&&S.ph!='dead')S.u=d}
  {const p=i.p,d=S.u;if(Array.isArray(p)&&d&&ix(d)==p[0]&&own_(d)&&!d.wr&&!(d.dive>0)&&!(d.ol&&d.hit&&S.t<d.beat)){const a=Math.min(.15,(performance.now()-MP.ita)/1000+(MP.lat||.04)),x=clamp(num(p[1])/20+num(p[3])/10*a,-HX-1,HX+1),y=num(p[2])/20+num(p[4])/10*a;if(hyp(x-d.x,y-d.y)<7){const e=1-Math.exp(-15*dt);d.x+=(x-d.x)*e;d.y+=(y-d.y)*e}}}
@@ -319,17 +326,18 @@ function apply(m,dt){
  {const e=1-Math.exp(-7*dt);if(S.tt!==undefined)S.t+=(S.tt-S.t)*e;const b=S.ball;
   if(b){if(S.ph=='air'){if(b.tt!==undefined)b.t+=(b.tt-b.t)*e;b.t=Math.min(b.t,b.T+.05);const k=Math.min(1,b.t/b.T);b.x=lerp(b.x0,b.tx,k);b.y=lerp(b.y0,b.ty,k);b.z=b.z0+b.vz*b.t-5.35*b.t*b.t}else if(b.to){const f=1-Math.exp(-20*dt);b.x+=(b.to[0]-b.x)*f;b.y+=(b.to[1]-b.y)*f;b.z+=(b.to[2]-b.z)*f}}
   const l=S.loose;if(l&&l.to){const f=1-Math.exp(-18*dt);l.to[0]+=num(l.vx)*dt;l.x+=(l.to[0]-l.x)*f;l.y+=(l.to[1]-l.y)*f;l.z+=(l.to[2]-l.z)*f}}
- if(S.ph=='dead')S.dt+=dt;if(S.joy&&own_(S.u))MP.jt=performance.now();
+ if(S.ph=='dead')S.dt+=dt;if(S.joy&&own_(S.u))MP.jt=performance.now();touch_();{const w=MP.lw;if(w){const n=performance.now();if(S.ph!='run'||S.run!=w.R||S.u!=w.u||n>w.till||w.u.fall>0){MP.lw=null;w.u.sw=4}else{w.u.push=1;if(!S.wrap)S.wrap={n:1,me:1}}}}
  const nw=performance.now(),D=MP.pd;
  for(const p of S.all){if(p.nx===undefined)continue;
   // your own tap shows at once; the other phone's version of it catches up later
   if(D&&D.u==p){if(D.k=='leap'){p.leap=Math.max(0,.42-(nw-D.at)/1000)}else if(S.ph=='run'&&nw-D.at<320){p.dive=Math.max(.01,.32-(nw-D.at)/1000);p.fall=0;const e=1-Math.exp(-dt*20);p.vx+=(D.dx*13-p.vx)*e;p.vy+=(D.dy*13-p.vy)*e;p.x+=p.vx*dt;p.y+=p.vy*dt;continue}else if(S.ph=='run'&&!(p.fall>0)){p.fall=.9;p.dive=0}if(nw>D.till||S.u!=p||!LIVE.includes(S.ph))MP.pd=null}
-  const dx=p.nx-p.x,dy=p.ny-p.y,d=hyp(dx,dy);
+  const W_=MP.lw;if(W_&&W_.u==p){const R=W_.R,e=1-Math.exp(-16*dt);p.x+=R.vx*dt+(R.x+W_.ox-p.x)*e;p.y+=R.vy*dt+(R.y+W_.oy-p.y)*e;p.vx+=(R.vx-p.vx)*e;p.vy+=(R.vy-p.vy)*e;p.ow=nw;p.sx=1;continue}
+ const dx=p.nx-p.x,dy=p.ny-p.y,d=hyp(dx,dy);
   if(ownD(p)){const j=S.joy;go(p,p.x+(j?j.x*6:0),p.y+(j?j.y*6:0),j?p.spd*1.06:0,dt,28);if(d>14){p.x=p.nx;p.y=p.ny}else{const e=1-Math.exp(-(.5+Math.max(0,d-3)*.9)*dt);p.x+=dx*e;p.y+=dy*e}p.sw=3.5;p.ow=nw;p.sx=1;continue}
   {const old=p.ow&&nw-p.ow<1200,snap_=(S.ph=='pass'||S.ph=='hand')&&S.t<1&&!S.ko;if(snap_&&d<10)p.sx=1;else if(d>(old?11:5)||p.sx===undefined&&S.ph!='pre'){p.sx=1;p.x=p.nx;p.y=p.ny;p.vx=p.nvx;p.vy=p.nvy;continue}}
   // a spring with just enough damping never overshoots; it is softer right after you let go of your man
   p.sw=Math.min(9,(p.sw||9)+dt*14);const w=S.ph=='dead'?Math.min(8,p.sw):p.sw,ax=w*w*dx+2*w*(p.nvx-p.vx),ay=w*w*dy+2*w*(p.nvy-p.vy),a=hyp(ax,ay),k=a>120?120/a:1;p.vx+=ax*k*dt;p.vy+=ay*k*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}
- if(Array.isArray(m.ev))for(const e of m.ev)if(num(e.i)>MP.last){MP.last=e.i;if(typeof e.e=='string'){const o={...e};if('p'in o)o.p=S.all[o.p]||null;ev.push(o)}}
+ if(Array.isArray(m.ev))for(const e of m.ev)if(num(e.i)>MP.last){MP.last=e.i;if(e.e=='wrap'&&performance.now()-(MP.lwt||-9999)<900)continue;if(typeof e.e=='string'){const o={...e};if('p'in o)o.p=S.all[o.p]||null;ev.push(o)}}
 }
 // a tap on Hit or Pick moves your man right away instead of waiting for the message to go there and back
 function mpTap(){const u=S.u;if(!MP||!G.poss||!u||u.fall>0||u.stun>0||MP.pd||u.push)return;const at=performance.now(),till=at+700+2000*MP.lat;if(S.ph=='air'&&S.ball&&!(u.leap>0)&&!S.ko)MP.pd={u,k:'leap',at,till};else if(S.ph=='run'&&S.run&&!(u.dive>0)){const R=S.run,dx=R.x+R.vx*.18-u.x,dy=R.y+R.vy*.18-u.y,l=hyp(dx,dy)||1;MP.pd={u,k:'dive',dx:dx/l,dy:dy/l,at,till}}}

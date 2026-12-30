@@ -9,6 +9,8 @@ function hapEv(e){if(!isApp)return;const D=G.poss==1,k=e.e;if(k=='snap')hap('LIG
 let natT=0;function natSave(now){const P=capP('Preferences');if(!P)return;clearTimeout(natT);const go=()=>{const v=localStorage.getItem('finaldrive2');if(v)P.set({key:'save',value:v}).catch(()=>{})};now?go():natT=setTimeout(go,1500)}
 async function natLoad(){const P=capP('Preferences');if(!P)return 0;try{if(localStorage.getItem('finaldrive2'))return 0;const r=await Promise.race([P.get({key:'save'}),new Promise(r=>setTimeout(r,2500))]);if(!r||!r.value)return 0;JSON.parse(r.value);localStorage.setItem('finaldrive2',r.value);location.reload();return 1}catch(e){return 0}}
 const natWipe=()=>{const P=capP('Preferences');clearTimeout(natT);return P?P.clear().catch(()=>{}):Promise.resolve()};
+// our own loading screen is up, so the still picture the phone shows first can go
+function natSplash(){const S_=capP('SplashScreen');if(S_)S_.hide({fadeOutDuration:300}).catch(()=>{})}
 function natReady(){const S_=capP('SplashScreen');if(S_)S_.hide({fadeOutDuration:250}).catch(()=>{});const A=capP('App');if(A&&A.addListener)A.addListener('appStateChange',s=>{if(!s.isActive)natSave(1)});natSave(1)}
 // returns 1 when the phone's share sheet took it
 async function natShare(o){const S_=capP('Share'),F=capP('Filesystem');if(!S_)return 0;try{if(o.file){if(!F)return 0;const d=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(o.file)}),w=await F.writeFile({path:o.file.name,data:d,directory:'CACHE'});await S_.share({title:'No Huddle Football',files:[w.uri]})}else await S_.share(o);return 1}catch(e){return/cancel/i.test(e&&e.message||'')?1:0}}

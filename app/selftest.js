@@ -7,6 +7,7 @@
   const fps = async n => { let k = 0, on = 1, worst = 0, l = 0; const f = t => { k++; if (l) worst = Math.max(worst, t - l); l = t; if (on) requestAnimationFrame(f) }; requestAnimationFrame(f); await wait(4000); on = 0; say('FPS', n, (k / 4).toFixed(1), 'worst', worst.toFixed(0), 'ms, picture', quality.toFixed(2)) };
   const press = (type, x, y) => $('c').dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerType: 'touch' }));
   try {
+    say('SHOT', '00-loading'); await until(() => !document.getElementById('ld'), 90000);
     await until(() => document.getElementById('c_y') || document.getElementById('st')); say('START', performance.now().toFixed(0), 'ms');
     const gl = R3.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); say('GPU', x && gl.getParameter(x.UNMASKED_RENDERER_WEBGL), 'webgl2', R3.capabilities.isWebGL2, 'film', !!fx);
     say('APP', isApp, Object.keys(Capacitor.Plugins).join()); const st = getComputedStyle(document.documentElement);

@@ -14,9 +14,16 @@ export default {
     let from = ''; try { from = new URL(req.headers.get('Origin')).host } catch (e) {}
     // the website itself, or the iPhone app, which serves its own files from capacitor://localhost
     if (from !== url.host && req.headers.get('Origin') !== 'capacitor://localhost') return new Response('Not allowed', { status: 403 });
-    return online ? env.LOBBY.get(env.LOBBY.idFromName('main')).fetch(req) : env.ROOMS.get(env.ROOMS.idFromName(m[2])).fetch(req);
+    return online ? env.LOBBY.get(env.LOBBY.idFromName('main')).fetch(new Request(req, { headers: [...req.headers, ['x-near', near(req.cf)]] })) : env.ROOMS.get(env.ROOMS.idFromName(m[2])).fetch(req);
   }
 };
+
+// Every message of a match passes through its room, so the room should sit between the two phones. All we need for that is a rough
+// spot on the map, to the nearest ten degrees. It is kept only while the player is connected
+const near = cf => [cf?.latitude, cf?.longitude].map(v => Math.round((+v || 0) / 10) * 10).join(',') + (cf?.latitude ? '' : ',?');
+const SPOTS = [['wnam', 40, -118], ['enam', 39, -77], ['weur', 49, 3], ['eeur', 50, 20], ['apac', 20, 115], ['oc', -34, 150]];
+const apart = (a, b) => { const r = Math.PI / 180, h = Math.sin((b[0] - a[0]) * r / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin((b[1] - a[1]) * r / 2) ** 2; return 2 * Math.asin(Math.min(1, Math.sqrt(h))) };
+function middle(a, b) { const P = [a, b].filter(s => /^-?\d+,-?\d+$/.test(s || '')).map(s => s.split(',').map(Number)); if (!P.length) return; return SPOTS.map(([n, ...p]) => [n, Math.max(...P.map(q => apart(p, q)))]).sort((x, y) => x[1] - y[1])[0][0] }
 
 // Browsers can wipe what a page has saved after a week away, and the rating would be lost with it. The player's own random code is
 // therefore also kept in a cookie that only this site can read, and handed back to the game when its own copy is missing.
@@ -172,9 +179,9 @@ export class Lobby extends DurableObject {
   }
   // how many are online, and how many of them are waiting for a match right now
   count() { const L = this.live().filter(w => this.at(w).id), n = L.length, q = L.filter(w => this.at(w).q).length; for (const w of L) this.tell(w, { on: n, w: q - (this.at(w).q ? 1 : 0) }) }
-  async fetch() {
+  async fetch(req) {
     if (this.live().length > 2000) return new Response('Busy', { status: 503 });
-    const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server); server.serializeAttachment({});
+    const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server); server.serializeAttachment({ g: req.headers.get('x-near') || '' });
     return new Response(null, { status: 101, webSocket: client });
   }
   async webSocketMessage(ws, msg) {
@@ -187,11 +194,11 @@ export class Lobby extends DurableObject {
       const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('nh:' + m.k)), id = Array.from(new Uint8Array(h).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
       if (!this.row(id)) this.sql.exec('INSERT OR IGNORE INTO players(id,name,r,w,l,t) VALUES(?,?,1000,0,0,?)', id, newName(), now);
       for (const w of this.live()) if (w !== ws && this.at(w).id === id) { w.serializeAttachment({ gone: 1 }); try { w.close(4001, 'replaced') } catch (e) {} }
-      ws.serializeAttachment({ id, q: 0 }); this.tell(ws, { me: this.card(this.row(id)) }); this.top(ws); return this.count();
+      ws.serializeAttachment({ id, q: 0, g: at.g }); this.tell(ws, { me: this.card(this.row(id)) }); this.top(ws); return this.count();
     }
     // m: 'quick' goes straight to kickoff, 'draft' picks teams first. Phones with an older copy of the game send neither and always draft
-    if (m.a === 'find') { ws.serializeAttachment({ id: at.id, q: at.q || now, m: m.m === 'quick' || m.m === 'draft' ? m.m : '' }); await this.pair(ws); return this.count() }
-    if (m.a === 'stop') { ws.serializeAttachment({ id: at.id, q: 0 }); return this.count() }
+    if (m.a === 'find') { ws.serializeAttachment({ id: at.id, g: at.g, q: at.q || now, m: m.m === 'quick' || m.m === 'draft' ? m.m : '' }); await this.pair(ws); return this.count() }
+    if (m.a === 'stop') { ws.serializeAttachment({ id: at.id, g: at.g, q: 0 }); return this.count() }
     if (m.a === 'again') return this.again(ws, at, m, now);
     if (m.a === 'top') { this.tell(ws, { me: this.card(this.row(at.id)) }); return this.top(ws) }
     // three bot games set the starting rating, once, before any ranked game. The top tiers have to be earned against people
@@ -226,9 +233,9 @@ export class Lobby extends DurableObject {
   }
   async open(wa, a, wb, b, mode) {
     const id = hex(16), seats = [{ t: hex(12) }, { t: hex(12) }], ids = [a.id, b.id], W = [wa, wb];
-    W.forEach((w, p) => w.serializeAttachment({ id: ids[p], q: 0 }));
+    const spot = middle(this.at(wa).g, this.at(wb).g); W.forEach((w, p) => w.serializeAttachment({ id: ids[p], g: this.at(w).g, q: 0 }));
     this.sql.exec('DELETE FROM matches WHERE t<?', Date.now() - 86400000); this.sql.exec('INSERT INTO matches VALUES(?,?,?,?,NULL)', id, ids[0], ids[1], Date.now());
-    await this.env.ROOMS.get(this.env.ROOMS.idFromName(id)).setup({ id, seats });
+    await this.env.ROOMS.get(this.env.ROOMS.idFromName(id), spot ? { locationHint: spot } : undefined).setup({ id, seats });
     const C = [this.card(a), this.card(b)], first = crypto.getRandomValues(new Uint8Array(1))[0] & 1;
     W.forEach((w, p) => this.tell(w, { m: { id, t: seats[p].t, f: p === first ? 1 : 0, md: mode, me: C[p], opp: C[1 - p] } }));
   }
@@ -239,7 +246,7 @@ export class Lobby extends DurableObject {
     const them = g.a === at.id ? g.b : g.a, o = this.live().find(w => this.at(w).id === them), x = o && this.at(o);
     if (!o) return this.tell(ws, { rn: m.id });
     if (x.ag === m.id && now - x.at < 60000) { const a = this.row(them), b = this.row(at.id); if (a && b) { await this.open(o, a, ws, b, m.m === 'quick' ? 'quick' : 'draft'); return this.count() } }
-    ws.serializeAttachment({ id: at.id, q: 0, ag: m.id, at: now }); this.tell(o, { ra: m.id });
+    ws.serializeAttachment({ id: at.id, g: at.g, q: 0, ag: m.id, at: now }); this.tell(o, { ra: m.id });
   }
   // called by the match room only. win: 0 or 1 for the seat that won, .5 for a tie, null when it does not count
   finish(id, win) {
