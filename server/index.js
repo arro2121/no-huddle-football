@@ -87,7 +87,7 @@ export class Room extends DurableObject {
     if (ws.deserializeAttachment()?.gone) return;
     if (typeof msg !== 'string' || msg.length > 6000) return this.drop(ws, 1009, 'too big');
     const now = Date.now(); let r = this.rate.get(ws); if (!r || now - r.t > 1000) this.rate.set(ws, r = { t: now, n: 0 });
-    if (++r.n > 60) return;
+    if (++r.n > 150) return;
     const at = ws.deserializeAttachment();
     if (at?.p !== undefined && msg.startsWith('{"$')) return this.report(at.p, msg);
     for (const w of this.live(ws)) this.tell(w, msg);

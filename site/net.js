@@ -100,11 +100,11 @@ $('olb_').onclick=()=>{if(!OL||!SU||!SU.cpu)return;audio();$('olb_').hidden=true
 function olAgain(m){const on=SU&&SU.on,x=$('olrs');if(!on||on.id!=(m.ra||m.rn)||!x)return;if(m.rn){on.ag=0;x.textContent=SU.n+' has left.';$('olrm').disabled=true}else{x.textContent=SU.n+' wants a rematch.';$('olrm').classList.add('gold');$('olrm').classList.remove('b')}}
 function olStop(){if(!OL)return;const o=OL;OL=null;clearTimeout(o.rt);clearInterval(o.iv);try{o.ws.close(1000)}catch(e){}}
 function online(find){if(!OL){OL={up:0,on:0,me:null,top:[],find:0,key:''};olDial();OL.iv=setInterval(olDraw,1000)}else{olSay('stop');olSay('top')}OL.show=1;OL.key='';home=true;if(find)olFind();else olDraw()}
-function olFind(){OL.find=OL.find||performance.now();olSay('find',{m:olMd()});OL.key='';olDraw()}
+function olFind(){OL.note='';OL.find=OL.find||performance.now();olSay('find',{m:olMd()});OL.key='';olDraw()}
 const badge=c=>{const t=c.w+c.l||c.pl?tier(c.r):[0,'Unranked','#cbd3e0'];return`<b style="color:${t[2]}">${t[1]}</b>`},rcd=c=>`${c.w} ${c.w==1?'win':'wins'}, ${c.l} ${c.l==1?'loss':'losses'}`;
 function olDraw(){const o=OL;if(!o||!o.show||!home)return;const s=o.find?Math.floor((performance.now()-o.find)/1000):0,tx=$('olt');if(tx&&o.find)tx.textContent=mmss(s);if(o.find&&o.me&&s>=(o.on>1?25:6))return cpuDraft();
  const key=JSON.stringify([save.bk&&save.bk.n,o.up,o.bad>2,o.me,o.on,o.top,!!o.find,s>2,olMd()]);if(key==o.key&&$('olx'))return;o.key=key;const y=$('sheet').scrollTop,m=o.me,n=Math.max(0,o.on-1);
- let h=`<h2>Play online</h2>`;
+ let h=`<h2>Play online</h2>${o.note?`<p role="status">${o.note}</p>`:''}`;
  if(!m)h+=`<p role="status">${o.bad>2?'Cannot reach the game server. Check your internet. Still trying.':'Connecting.'}</p>`;
  else h+=`<div class="olc"><div>${plLeft()?`<b>Placement</b><strong>${botMe().n||0} of ${PLN}</strong><small>games played</small>`:`${badge(m)}<strong>${m.r}</strong><small>rating</small>`}</div><div><b>${m.name}</b><small>${m.w+m.l?rcd(m):plLeft()?'Three bot games set your starting rating':'No games against people yet'}</small>${m.st>1?`<small class="stk_">${ic('fire',16)}${m.st} wins in a row</small>`:''}${plLeft()?'':`<small>${m.rank?'Ranked number '+m.rank:'Play a real person to get a rank'}</small>`}</div>${plLeft()?'':rbar(m.r)}</div>`+
  (o.find?`<div class="olf" role="status"><i></i><span><b>${MDN[olMd()]}: looking for a player</b><small>${n?`${n} ${n==1?'other person':'other people'} here now`:'Nobody else is here right now'}</small></span><em id="olt">${mmss(s)}</em></div>${`<p class="ls">${n?'If nobody is free soon':'If nobody shows up'}, you play a bot at your level.</p>${s>2?'<button class="btn gold" id="olb">Play a bot now</button>':''}`}<button class="btn b" id="ols">Stop looking</button>`:`<div class="omd" role="group" aria-label="Kind of match"><button data-om="quick" aria-pressed="${olMd()=='quick'}">${ic('fire',26)}<b>Quick match</b><small>Your team, straight to kickoff</small></button><button data-om="draft" aria-pressed="${olMd()=='draft'}">${ic('team',26)}<b>Draft match</b><small>Pick your players first</small></button></div>${plLeft()?`<button class="btn gold" id="olp">Play placement game ${(botMe().n||0)+1}</button>`:''}<button class="btn ${plLeft()?'b':'gold'}" id="olg">Find a match${n?`, ${n} online`:''}</button><button class="btn b" id="oln">Give me a new name</button>`)+
@@ -226,7 +226,7 @@ function suDraw(){if(!SU||SU.play||SU.on&&SU.res)return;const q=suPeer(),n=perfo
  if($('rdy'))$('rdy').onclick=()=>{audio();if(SU.cur=='draft'&&SU.ok)return;SU.ok=SU.ok?0:1;suPub();suDraw()};if($('cm'))$('cm').onclick=()=>{audio();SU.md='';suMode('');SU.key='';suDraw()}}
 function suGo(q){if(SU.cpu)return cpuGo(q);const T=suTeams(q),R=rosters(q),h=[...(SU.id+SU.g)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7),lead_=leadMe();SU.play=1;SU.res=0;
  MP={R:SU.R,opp:SU.opp,n:SU.n,id:SU.id,ros:R,in:{a:0,w:0,cov:'c3',g:'',rdy:0,j:0},sa:0,sw:0,ring:[],ri:0,last:0,seen:performance.now(),tx:0,hu:-9,off:1e15,lat:.04,sn:0};SU.R.presence({rx:[0,0]}).catch(()=>{});sayUI();$('emo').hidden=false;
- HT0=HT;if(HT!=T[0]){HT=T[0];rebrand()}MODE='';VEN=-1;home=false;newGame(6,vsUps(R[0]),{clock:300,wind:h%19-9,poss:lead_?0:1,ko:1,v:1,foe:LG[T[1]],op:T[1],oup:vsUps(R[1])});G.wx=(h>>>5)%7;opened();send(1);presnap();{const e=$('vsm');e.innerHTML=`<div>${sideCard(T[0],'You',R[0][0].n,R[0])}<b>vs</b>${sideCard(T[1],SU.n,R[1][0].n,R[1])}</div>`;e.hidden=false;e.style.animation='none';void e.offsetWidth;e.style.animation='';setTimeout(()=>{e.hidden=true},3000)}}
+ HT0=HT;if(HT!=T[0]){HT=T[0];rebrand()}MODE='';VEN=-1;home=false;newGame(6,vsUps(R[0]),{clock:300,wind:h%19-9,poss:lead_?0:1,ko:1,v:1,foe:LG[T[1]],op:T[1],oup:vsUps(R[1])});G.wx=(h>>>5)%7;opened();send(1);presnap();{const e=$('vsm');e.innerHTML=`<div>${sideCard(T[0],'You',R[0][0].n,R[0])}<b>vs</b>${sideCard(T[1],SU.n,R[1][0].n,R[1])}</div>`;e.hidden=false;e.style.animation='none';void e.offsetWidth;e.style.animation='';setTimeout(()=>{e.hidden=true},2400);MP.t0=performance.now()+2300}}
 function gone(w){if(!MP||MP.over)return;MP.over=1;if(SU&&SU.on)return olOver(SU.n+' left');const n=MP.n;closeMP();vsBack();home=true;show({});tip('');call('');low();$('bug').hidden=true;$('joy').hidden=true;sheet(`<h2>Game stopped</h2><p>${w}. ${n} is no longer in this game.</p><button class="btn" id="bk">Find another game</button><button class="btn b" id="hm">Home</button>`);$('bk').onclick=()=>{title();lobby()};$('hm').onclick=title}
 function closeMP(){MP=null;vsOff();suStop()}
 
@@ -254,7 +254,7 @@ function logEv(){if(!MP||G.poss)return;for(const e of ev){const o={...e,i:++MP.r
 // ---- receiving ----
 const num=(v,d=0)=>typeof v=='number'&&isFinite(v)?v:d;
 function poll(){const p=MP.R.peers().find(p=>p.peer==MP.opp);if(p&&(p.updatedAt!=MP.ua)){MP.ua=p.updatedAt;MP.seen=performance.now()}
- const idle=performance.now()-MP.seen;if(idle>30000||!p&&idle>12000){gone('They left');return null}MP.lag=idle>4000;return p?p.presence:null}
+ if(p&&p.presence&&p.presence.lv){gone('They left');return null}const idle=performance.now()-MP.seen;if(idle>30000||!p&&idle>12000){gone('They left');return null}MP.lag=idle>4000;return p?p.presence:null}
 function adopt(g){ // the other side finished a play: take over their result, seen from this side
  const o={sc:[num(g.sc&&g.sc[1]),num(g.sc&&g.sc[0])],poss:g.p?0:1};for(const k of GK)o[k]=num(g[k]);o.los=clamp(o.los,1,99);Object.assign(G,o);G.two=0;MP.keep=null;MP.ring=[];MP.ri=0;MP.last=0;MP.in.rdy=0;MP.in.a=MP.in.w=MP.sa=MP.sw=0;MP.in.p=0;MP.hu=-9;if(Array.isArray(g.tm))G.tmo=[clamp(num(g.tm[0],3)|0,0,3),clamp(num(g.tm[1],3)|0,0,3)];if(g.tu==1||g.tu==2){const m=g.tu==2,n=G.tmo[m?0:1];G.tn=[m?'Timeout':MP.n+' calls timeout',n?n+' left':m?'That was your last one':'That was their last one']}S.run=null;S.loose=null;S.ph='pre';hud();if(G.over)finish();else presnap(nickMsg(g.m))}
 const nickMsg=m=>['Safety','Turnover on downs','Overtime. Next score wins'].includes(m)?m:'';
@@ -272,9 +272,18 @@ function sayIt(w,t){const e=$('say');e.textContent=w+': '+t;e.hidden=false;e.sty
 // signal chip and messages, a few times a second
 function vsHud(pr){const n=performance.now();if(pr&&Array.isArray(pr.rx)&&pr.rx[1]!==MP.rx){if(MP.rx!==undefined||pr.rx[1]>0){const t=SAYS[pr.rx[0]];if(t&&MP.rx!==undefined)sayIt(MP.n,t)}MP.rx=pr.rx[1]}if(pr&&Array.isArray(pr.bx))MP.bx=pr.bx;if(n-(MP.hu_||0)<600)return;MP.hu_=n;const N=MP.R.net?MP.R.net():{ms:MP.lat*1000},ms=Math.round(N.ms),e=$('net');e.hidden=!ms;e.className=MP.lag?'bad':ms<70?'':ms<140?'mid':'bad';e.lastChild.textContent=ms+' ms'}
 function vsOff(){$('hike').disabled=false;$('hike').textContent='Hike';for(const k of['net','emo','emp','say','vsm'])$(k).hidden=true}
+// the play clock: nobody waits on a phone that was put down. Twenty five seconds to snap, and three plays in a row that nobody
+// touched is walking out. A defense that never answers stops being waited for
+function mpClock(dt){if(S.ph=='pre'&&!$('pre').hidden){MP.w8=(MP.w8||0)+dt;if(!G.pat){const ok=MP.rdy||MP.w8>(MP.noD?3:12);if(MP.rdy)MP.noD=0;const left=Math.ceil(25-MP.w8);$('hike').disabled=!ok;$('hike').textContent=ok?left<9?'Hike, '+Math.max(0,left):'Hike':'Waiting for their defense';if(ok&&!MP.rdy&&!MP.nd_){MP.nd_=1;MP.noD=1}}
+  if(MP.w8>25){MP.w8=G.pat?21:0;if((MP.afk=(MP.afk||0)+(MP.w8a==G.v?0:1))>=3)return mpLeave('You were away, so the game ended.');MP.w8a=G.v;const f=$('fg');if((G.pat||G.down==4)&&!$('four').hidden&&!f.disabled&&!f.hidden)f.click();else $('hike').click()}}
+ else if(S.ph=='kick'&&S.k&&S.k.stage=='aim'){MP.wk=(MP.wk||0)+dt;if(MP.wk>15){MP.wk=0;MP.afk=(MP.afk||0)+1;S.k.on=1;S.k.pow=.6;S.k.ang=0;show({});kickGo()}}else{MP.w8=0;MP.wk=0;MP.nd_=0}}
+addEventListener('pointerdown',()=>{if(MP)MP.afk=0},true);
+// leaving on purpose. In a ranked game the server gives the other player the win
+function mpLeave(msg){const on=SU&&SU.on;MP=null;vsOff();if(SU){const R=SU.R;R.presence({lv:1}).catch(()=>{});clearInterval(SU.iv);if(SU.un)SU.un();SU=null;setTimeout(()=>R.leave(),200)}vsBack();home=true;show({});tip('');call('');low();$('bug').hidden=true;$('joy').hidden=true;title();if(on){online();if(msg&&OL)OL.note=msg;OL.key='';olDraw()}}
+let quT=0;function mpQuit(){const n=performance.now();if(n-quT<3500){quT=0;return mpLeave('You left. That counts as a loss.')}quT=n;call('Leave this game?',SU&&SU.on?'Tap the arrow again. It counts as a loss':'Tap the arrow again to leave');setTimeout(()=>{if(quT==n)call('')},3300)}
 function mpTick(dt){ // true when the play is being run on the other device
- const pr=poll();if(!MP)return true;vsHud(pr);if(pr&&pr.su&&SU&&num(pr.su.g)>SU.g){const f=pr.su.fs;if(Array.isArray(f))G.sc=[num(f[1]),num(f[0])];mpFinish();return true}if(G.poss==0){remoteDefense(pr,dt);const m=pr&&pr.gm;if(m&&m.g&&num(m.g.v)>G.v){adopt(m.g);return true}
-  if(S.ph=='pre'&&!$('pre').hidden&&!G.pat){MP.w8=(MP.w8||0)+dt;const ok=MP.rdy||MP.w8>14;$('hike').disabled=!ok;$('hike').textContent=ok?'Hike':'Waiting for their defense';if(MP.w8>40)$('hike').click()}return false}
+ const pr=poll();if(!MP)return true;vsHud(pr);if(pr&&pr.su&&SU&&num(pr.su.g)>SU.g){const f=pr.su.fs;if(Array.isArray(f))G.sc=[num(f[1]),num(f[0])];mpFinish();return true}if(G.poss==0&&performance.now()<(MP.t0||0))return true;if(G.poss==0){remoteDefense(pr,dt);const m=pr&&pr.gm;if(m&&m.g&&num(m.g.v)>G.v){adopt(m.g);return true}
+  mpClock(dt);return false}
  const m=pr&&pr.gm;if(m&&m.g){if(num(m.g.v)>G.v){adopt(m.g);return true}if(m.g.v==G.v&&m.s)apply(m,dt)}else glide(dt);
  tip(MP.lag?'Waiting for their connection':'');return true}
 function glide(dt){for(const p of S.all){p.x+=p.vx*dt;p.y+=p.vy*dt}}
@@ -282,7 +291,7 @@ function glide(dt){for(const p of S.all){p.x+=p.vx*dt;p.y+=p.vy*dt}}
 // game works out where they are now, and bodies, ball and clock flow toward it with their own momentum.
 const mineNow=()=>MP.jt&&performance.now()-MP.jt<380,ownD=p=>own_(p)||p&&p==S.u&&mineNow()&&LIVE.includes(S.ph)&&!(p.fall>0)&&!(p.stun>0)&&!p.push;
 function apply(m,dt){
- const s=m.s,ph=PHS[s.ph]||'pre',P=s.P;if(!Array.isArray(P)||P.length!=80)return;const fresh=m!=MP.lm;MP.lm=m;G.clock=num(m.g.clock,G.clock);
+ const s=m.s,ph=PHS[s.ph]||'pre',P=s.P;if(!Array.isArray(P)||P.length!=80)return;const fresh=m!=MP.lm;MP.lm=m;G.clock=num(m.g.clock,G.clock);if(fresh){G.los=clamp(num(m.g.los,G.los),1,99);G.first=num(m.g.first,G.first)}
  if(ph!='pre'&&S.ph=='pre'&&!$('pre').hidden){show({dfb:1});call('');MP.in.rdy=1}
  if(!!s.bk!=(S.wr[1].role=='rb')&&!s.ko&&!s.k){lineup(s.bk?PLAYS[0]:PLAY0);MP.hu=-9;snapRigs()}
  if(s.k&&!S.k){const t=s.k[0]=='punt'?'punt':'fg';kickLine(t);snapRigs();cut();show({dfb:1});call(G.pat?'Extra point':t=='fg'?'Field goal try':'They punt','')}
@@ -316,8 +325,8 @@ function apply(m,dt){
   // your own tap shows at once; the other phone's version of it catches up later
   if(D&&D.u==p){if(D.k=='leap'){p.leap=Math.max(0,.42-(nw-D.at)/1000)}else if(S.ph=='run'&&nw-D.at<320){p.dive=Math.max(.01,.32-(nw-D.at)/1000);p.fall=0;const e=1-Math.exp(-dt*20);p.vx+=(D.dx*13-p.vx)*e;p.vy+=(D.dy*13-p.vy)*e;p.x+=p.vx*dt;p.y+=p.vy*dt;continue}else if(S.ph=='run'&&!(p.fall>0)){p.fall=.9;p.dive=0}if(nw>D.till||S.u!=p||!LIVE.includes(S.ph))MP.pd=null}
   const dx=p.nx-p.x,dy=p.ny-p.y,d=hyp(dx,dy);
-  if(ownD(p)){const j=S.joy;go(p,p.x+(j?j.x*6:0),p.y+(j?j.y*6:0),j?p.spd*1.06:0,dt,28);if(d>7){p.x=p.nx;p.y=p.ny}else{const e=1-Math.exp(-.5*dt);p.x+=dx*e;p.y+=dy*e}p.sw=3.5;continue}
-  if(d>5||p.sx===undefined&&S.ph!='pre'){p.sx=1;p.x=p.nx;p.y=p.ny;p.vx=p.nvx;p.vy=p.nvy;continue}
+  if(ownD(p)){const j=S.joy;go(p,p.x+(j?j.x*6:0),p.y+(j?j.y*6:0),j?p.spd*1.06:0,dt,28);if(d>14){p.x=p.nx;p.y=p.ny}else{const e=1-Math.exp(-(.5+Math.max(0,d-3)*.9)*dt);p.x+=dx*e;p.y+=dy*e}p.sw=3.5;p.ow=nw;p.sx=1;continue}
+  {const old=p.ow&&nw-p.ow<1200,snap_=(S.ph=='pass'||S.ph=='hand')&&S.t<1&&!S.ko;if(snap_&&d<10)p.sx=1;else if(d>(old?11:5)||p.sx===undefined&&S.ph!='pre'){p.sx=1;p.x=p.nx;p.y=p.ny;p.vx=p.nvx;p.vy=p.nvy;continue}}
   // a spring with just enough damping never overshoots; it is softer right after you let go of your man
   p.sw=Math.min(9,(p.sw||9)+dt*14);const w=S.ph=='dead'?Math.min(8,p.sw):p.sw,ax=w*w*dx+2*w*(p.nvx-p.vx),ay=w*w*dy+2*w*(p.nvy-p.vy),a=hyp(ax,ay),k=a>120?120/a:1;p.vx+=ax*k*dt;p.vy+=ay*k*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}
  if(Array.isArray(m.ev))for(const e of m.ev)if(num(e.i)>MP.last){MP.last=e.i;if(typeof e.e=='string'){const o={...e};if('p'in o)o.p=S.all[o.p]||null;ev.push(o)}}
