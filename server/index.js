@@ -175,6 +175,10 @@ export class Lobby extends DurableObject {
     if (!this.sql.exec('PRAGMA table_info(players)').toArray().some(c => c.name === 'st')) { this.sql.exec('ALTER TABLE players ADD COLUMN st INT NOT NULL DEFAULT 0'); this.sql.exec('ALTER TABLE players ADD COLUMN pk REAL NOT NULL DEFAULT 0') }
     // sm: the month this rating belongs to. sw, sl: this month's record. sp: this month's best. lt, lm: how last season ended. cu: playoffs won online
     if (!this.sql.exec('PRAGMA table_info(players)').toArray().some(c => c.name === 'sm')) { for (const c of ['sm INT', 'sw INT', 'sl INT', 'sp REAL', 'lt REAL', 'lm INT', 'cu INT']) this.sql.exec('ALTER TABLE players ADD COLUMN ' + c + ' NOT NULL DEFAULT 0'); this.sql.exec('UPDATE players SET sm=?, sp=r', month()) }
+    // friends: ok is 0 while a waits for b to accept. wa and wb count the friendly games each has won
+    this.sql.exec('CREATE TABLE IF NOT EXISTS friends(a TEXT NOT NULL, b TEXT NOT NULL, ok INT NOT NULL, t INT NOT NULL, wa INT NOT NULL DEFAULT 0, wb INT NOT NULL DEFAULT 0, PRIMARY KEY(a,b))');
+    if (!this.sql.exec('PRAGMA table_info(players)').toArray().some(c => c.name === 'fc')) this.sql.exec("ALTER TABLE players ADD COLUMN fc TEXT NOT NULL DEFAULT ''");
+    if (!this.sql.exec('PRAGMA table_info(matches)').toArray().some(c => c.name === 'f')) this.sql.exec('ALTER TABLE matches ADD COLUMN f INT NOT NULL DEFAULT 0');
     this.sql.exec('CREATE TABLE IF NOT EXISTS cups(id TEXT PRIMARY KEY, t INT NOT NULL, st INT NOT NULL, s TEXT NOT NULL)');
   }
   at(w) { return w.deserializeAttachment() || {} }
@@ -192,7 +196,7 @@ export class Lobby extends DurableObject {
     return { name: p.name, r: Math.round(p.r), w: p.w, l: p.l, rank: k, pl: p.pl, st: p.st, pk: Math.round(p.pk), sm: p.sm, sw: p.sw, sl: p.sl, lt: Math.round(p.lt), lm: p.lm, cu: p.cu };
   }
   // how many are online, and how many of them are waiting for a match right now
-  count() { const L = this.live().filter(w => this.at(w).id), n = L.length, q = L.filter(w => this.at(w).q).length; for (const w of L) this.tell(w, { on: n, w: q - (this.at(w).q ? 1 : 0) }) }
+  count() { const L = this.live().filter(w => this.at(w).id && !this.at(w).b), n = L.length, q = L.filter(w => this.at(w).q).length; for (const w of L) this.tell(w, { on: n, w: q - (this.at(w).q ? 1 : 0) }) }
   async fetch(req) {
     if (this.live().length > 2000) return new Response('Busy', { status: 503 });
     const [client, server] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(server); server.serializeAttachment({ g: req.headers.get('x-near') || '' });
@@ -208,12 +212,17 @@ export class Lobby extends DurableObject {
       const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('nh:' + m.k)), id = Array.from(new Uint8Array(h).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
       if (!this.row(id)) this.sql.exec('INSERT OR IGNORE INTO players(id,name,r,w,l,t,sm,sp) VALUES(?,?,1000,0,0,?,?,1000)', id, newName(), now, month());
       for (const w of this.live()) if (w !== ws && this.at(w).id === id) { w.serializeAttachment({ gone: 1 }); try { w.close(4001, 'replaced') } catch (e) {} }
-      ws.serializeAttachment({ id, q: 0, g: at.g }); this.tell(ws, { me: this.card(this.row(id)) }); this.top(ws); const c = this.cupOf(id); if (c) this.cupTell(c); return this.count();
+      ws.serializeAttachment({ id, q: 0, g: at.g, b: m.b === 1 ? 1 : 0, p: 0 }); this.tell(ws, { me: this.card(this.row(id)) }); if (m.f === 1) { this.pals(ws); this.palsNear(id) }
+      if (m.b === 1) return; this.top(ws); const c = this.cupOf(id); if (c) this.cupTell(c); return this.count();
     }
     // m: 'quick' goes straight to kickoff, 'draft' picks teams first. Phones with an older copy of the game send neither and always draft
-    if (m.a === 'find') { ws.serializeAttachment({ id: at.id, g: at.g, q: at.q || now, m: m.m === 'quick' || m.m === 'draft' ? m.m : '' }); await this.pair(ws); return this.count() }
-    if (m.a === 'stop') { ws.serializeAttachment({ id: at.id, g: at.g, q: 0 }); return this.count() }
+    if (m.a === 'find') { ws.serializeAttachment({ id: at.id, g: at.g, b: 0, p: at.p, q: at.q || now, m: m.m === 'quick' || m.m === 'draft' ? m.m : '' }); await this.pair(ws); return this.count() }
+    if (m.a === 'stop') { ws.serializeAttachment({ id: at.id, g: at.g, b: at.b, p: at.p, q: 0 }); return this.count() }
     if (m.a === 'again') return this.again(ws, at, m, now);
+    // the game stays connected in the background for people with friends, so friends can see each other. It is not counted as looking for a game
+    if (m.a === 'bg' || m.a === 'fg') { ws.serializeAttachment({ ...at, q: 0, b: m.a === 'bg' ? 1 : 0, p: 0 }); if (at.p) this.palsNear(at.id); if (m.a === 'fg') this.top(ws); return this.count() }
+    if (m.a === 'st') { const p = [0, 1, 2].includes(m.p) ? m.p : 0; if (p !== (at.p || 0)) { ws.serializeAttachment({ ...at, p }); this.palsNear(at.id) } return }
+    if (typeof m.a === 'string' && /^f(ls|add|ok|no|inv|acc|dec)$/.test(m.a)) return this.friend(ws, at, m, now);
     if (m.a === 'cup' || m.a === 'cupg' || m.a === 'cupr' || m.a === 'cupx') return this.cup(ws, at, m, now);
     if (m.a === 'top') { this.tell(ws, { me: this.card(this.row(at.id)) }); return this.top(ws) }
     // three bot games set the starting rating, once, before any ranked game. The top tiers have to be earned against people
@@ -234,7 +243,7 @@ export class Lobby extends DurableObject {
       return this.tell(ws, { me: this.card(this.row(p.id)), bk: m.i, d });
     }
     // the player asked for everything about them to be deleted
-    if (m.a === 'forget') { this.sql.exec('DELETE FROM players WHERE id=?', at.id); this.sql.exec('DELETE FROM matches WHERE a=? OR b=?', at.id, at.id); this.sql.exec('DELETE FROM bots WHERE p=?', at.id); { const c = this.cupOf(at.id); if (c) this.cupQuit(c, at.id) } this.tell(ws, { bye: 1 }); ws.serializeAttachment({ gone: 1 }); try { ws.close(4002, 'deleted') } catch (e) {} return this.count() }
+    if (m.a === 'forget') { this.sql.exec('DELETE FROM players WHERE id=?', at.id); this.sql.exec('DELETE FROM matches WHERE a=? OR b=?', at.id, at.id); this.sql.exec('DELETE FROM bots WHERE p=?', at.id); this.sql.exec('DELETE FROM friends WHERE a=? OR b=?', at.id, at.id); { const c = this.cupOf(at.id); if (c) this.cupQuit(c, at.id) } this.tell(ws, { bye: 1 }); ws.serializeAttachment({ gone: 1 }); try { ws.close(4002, 'deleted') } catch (e) {} return this.count() }
     if (m.a === 'name') { this.sql.exec('UPDATE players SET name=? WHERE id=?', newName(), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
   }
   top(ws) { this.tell(ws, { top: this.sql.exec('SELECT name,r,w,l FROM players WHERE w+l>0 AND sm=? ORDER BY r DESC, w DESC LIMIT 25', month()).toArray().map(p => [p.name, Math.round(p.r), p.w, p.l]) }) }
@@ -246,13 +255,13 @@ export class Lobby extends DurableObject {
     // two different wishes: whoever has waited longer gets theirs
     const o = L[0], om = this.at(o.w).m; return this.open(o.w, o.p, ws, me, om && mine.m ? om : 'draft');
   }
-  async open(wa, a, wb, b, mode, cup) {
+  async open(wa, a, wb, b, mode, cup, fr) {
     const id = hex(16), seats = [{ t: hex(12) }, { t: hex(12) }], ids = [a.id, b.id], W = [wa, wb];
-    const spot = middle(this.at(wa).g, this.at(wb).g); W.forEach((w, p) => w.serializeAttachment({ id: ids[p], g: this.at(w).g, q: 0 }));
-    this.sql.exec('DELETE FROM matches WHERE t<?', Date.now() - 86400000); this.sql.exec('INSERT INTO matches VALUES(?,?,?,?,NULL)', id, ids[0], ids[1], Date.now());
+    const spot = middle(this.at(wa).g, this.at(wb).g); W.forEach((w, p) => w.serializeAttachment({ id: ids[p], g: this.at(w).g, q: 0, p: 2 }));
+    this.sql.exec('DELETE FROM matches WHERE t<?', Date.now() - 86400000); this.sql.exec('INSERT INTO matches(id,a,b,t,win,f) VALUES(?,?,?,?,NULL,?)', id, ids[0], ids[1], Date.now(), fr ? 1 : 0);
     await this.env.ROOMS.get(this.env.ROOMS.idFromName(id), spot ? { locationHint: spot } : undefined).setup({ id, seats });
     const C = [this.card(a), this.card(b)], first = crypto.getRandomValues(new Uint8Array(1))[0] & 1;
-    W.forEach((w, p) => this.tell(w, { m: { id, t: seats[p].t, f: p === first ? 1 : 0, md: mode, me: C[p], opp: C[1 - p], ...(cup ? { cup } : {}) } }));
+    W.forEach((w, p) => this.tell(w, { m: { id, t: seats[p].t, f: p === first ? 1 : 0, md: mode, me: C[p], opp: C[1 - p], ...(cup ? { cup } : {}), ...(fr ? { fr: 1 } : {}) } }));
     return id;
   }
   // rematch: opens a new match once both players of a finished one have asked for it
@@ -262,8 +271,45 @@ export class Lobby extends DurableObject {
     const them = g.a === at.id ? g.b : g.a, o = this.live().find(w => this.at(w).id === them), x = o && this.at(o);
     if (!o) return this.tell(ws, { rn: m.id });
     if (x.ag === m.id && now - x.at < 60000) { const a = this.row(them), b = this.row(at.id); if (a && b) { await this.open(o, a, ws, b, m.m === 'quick' ? 'quick' : 'draft'); return this.count() } }
-    ws.serializeAttachment({ id: at.id, g: at.g, q: 0, ag: m.id, at: now }); this.tell(o, { ra: m.id });
+    ws.serializeAttachment({ id: at.id, g: at.g, b: at.b, p: at.p, q: 0, ag: m.id, at: now }); this.tell(o, { ra: m.id });
   }
+  // ---- friends. You add someone with the code they give you, and nothing is shared until they accept ----
+  code(p) { if (p.fc) return p.fc; const A = 'BCDFGHJKMNPQRTVWXZ23456789'; for (let i = 0; i < 9; i++) { const c = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => A[b % 26]).join(''); if (!this.sql.exec('SELECT 1 FROM players WHERE fc=?', c).toArray().length) { this.sql.exec('UPDATE players SET fc=? WHERE id=?', c, p.id); return c } } return '' }
+  pal(a, b) { return this.sql.exec('SELECT * FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)', a, b, b, a).toArray()[0] }
+  sock(id) { return this.live().find(w => this.at(w).id === id) }
+  pals(ws) {
+    const id = this.at(ws).id, me = this.row(id); if (!me) return;
+    const L = this.sql.exec('SELECT * FROM friends WHERE a=? OR b=? ORDER BY t DESC LIMIT 80', id, id).toArray().map(f => { const o = this.row(f.a === id ? f.b : f.a); if (!o) return null; const w = f.ok ? this.sock(o.id) : null; return [this.code(o), o.name, f.ok ? Math.round(o.r) : 0, f.ok ? 0 : f.a === id ? 2 : 1, w ? 1 + (this.at(w).p || 0) : 0, ...(f.a === id ? [f.wa, f.wb] : [f.wb, f.wa])] }).filter(Boolean);
+    this.tell(ws, { fc: this.code(me), fr: L });
+  }
+  palsNear(id) { for (const f of this.sql.exec('SELECT * FROM friends WHERE ok=1 AND (a=? OR b=?)', id, id).toArray()) { const w = this.sock(f.a === id ? f.b : f.a); if (w) this.pals(w) } }
+  async friend(ws, at, m, now) {
+    if (m.a === 'fls') return this.pals(ws);
+    if (typeof m.c !== 'string' || !/^[B-Z2-9]{6}$/.test(m.c)) return this.tell(ws, { fe: 'none' });
+    const o = this.sql.exec('SELECT * FROM players WHERE fc=?', m.c).toArray()[0]; if (!o || o.id === at.id) return this.tell(ws, { fe: o ? 'you' : 'none' });
+    const f = this.pal(at.id, o.id), ow = this.sock(o.id), both = () => { this.pals(ws); if (ow) this.pals(ow) };
+    if (m.a === 'fadd') {
+      if (f) { if (!f.ok && f.b === at.id) this.sql.exec('UPDATE friends SET ok=1 WHERE a=? AND b=?', f.a, f.b); return both() }
+      const n = id => this.sql.exec('SELECT COUNT(*) c FROM friends WHERE a=? OR b=?', id, id).one().c; if (n(at.id) >= 60 || n(o.id) >= 60) return this.tell(ws, { fe: 'full' });
+      this.sql.exec('INSERT INTO friends(a,b,ok,t) VALUES(?,?,0,?)', at.id, o.id, now); return both();
+    }
+    if (!f) return this.pals(ws);
+    if (m.a === 'fok') { if (f.b === at.id) this.sql.exec('UPDATE friends SET ok=1 WHERE a=? AND b=?', f.a, f.b); return both() }
+    if (m.a === 'fno') { this.sql.exec('DELETE FROM friends WHERE a=? AND b=?', f.a, f.b); return both() }
+    if (!f.ok) return;
+    if (m.a === 'finv') {
+      if (!ow || this.at(ow).p === 2) return this.tell(ws, { fi: 'busy', c: m.c });
+      const mode = m.m === 'draft' ? 'draft' : 'quick'; ws.serializeAttachment({ ...at, iv: [o.id, mode, now] });
+      const me = this.row(at.id); this.tell(ow, { inv: [this.code(me), me.name, mode] }); return;
+    }
+    // accept and decline only work while the other person is still asking
+    const x = ow && this.at(ow), live_ = x && Array.isArray(x.iv) && x.iv[0] === at.id && now - x.iv[2] < 45000;
+    if (!live_) { if (m.a === 'facc') this.tell(ws, { fi: 'late', c: m.c }); return }
+    ow.serializeAttachment({ ...x, iv: 0 });
+    if (m.a === 'fdec') return this.tell(ow, { fi: 'no', c: this.code(this.row(at.id)) });
+    await this.open(ow, this.row(o.id), ws, this.row(at.id), x.iv[1], 0, 1); this.palsNear(at.id); this.palsNear(o.id); return this.count();
+  }
+
   // ---- online playoffs: eight seats, three rounds. People first, bots in any empty seat ----
   // c.P: seats [player id or '', name, rating]. c.M: seven games in order [seat, seat, winner, score, match id, time it was set, ready]
   save(c) { this.sql.exec('INSERT OR REPLACE INTO cups VALUES(?,?,?,?)', c.id, c.t, c.st, JSON.stringify(c)) }
@@ -275,7 +321,7 @@ export class Lobby extends DurableObject {
     const p = this.row(at.id); if (!p) return; let c = this.cupOf(at.id);
     if (m.a === 'cupx') { if (c) this.cupQuit(c, at.id); return this.tell(ws, { cup: null }) }
     if (m.a === 'cup') {
-      ws.serializeAttachment({ id: at.id, g: at.g, q: 0 });
+      ws.serializeAttachment({ id: at.id, g: at.g, b: at.b, p: at.p, q: 0 });
       if (c && c.st) { const s = c.P.findIndex(x => x[0] === at.id); if (c.M.some(g => g[2] >= 0 && g[2] !== s && (g[0] === s || g[1] === s))) { c.P[s][3] = 1; this.save(c); c = null } }
       if (!c) { c = this.cups(0).find(c => c.P.length < 8) || { id: hex(8), t: now, st: 0, P: [], M: [] }; c.P.push([p.id, p.name, p.r]); if (c.P.length === 8) this.cupStart(c); else this.save(c) }
       this.cupTell(c); this.count(); return this.ctx.storage.setAlarm(Date.now() + 1000);
@@ -326,6 +372,11 @@ export class Lobby extends DurableObject {
     const m = this.sql.exec('SELECT * FROM matches WHERE id=?', id).toArray()[0], none = [{ void: 1 }, { void: 1 }];
     if (m) this.cupMatch(id, win);
     if (!m || m.win !== null || win === null) return none;
+    // a game between friends never moves a rating. It only goes in their own record
+    if (m.f) {
+      this.sql.exec('UPDATE matches SET win=? WHERE id=?', win, id); const f = this.pal(m.a, m.b); if (f && win !== .5) { const aw = (win === 0) === (f.a === m.a); this.sql.exec(`UPDATE friends SET ${aw ? 'wa=wa+1' : 'wb=wb+1'} WHERE a=? AND b=?`, f.a, f.b) }
+      const g = this.pal(m.a, m.b); return [m.a, m.b].map((q, i) => { const p = this.row(q), h = g ? g.a === q ? [g.wa, g.wb] : [g.wb, g.wa] : [0, 0]; return p ? { win: win === .5 ? .5 : win === i ? 1 : 0, d: 0, fr: h, me: this.card(p) } : { void: 1 } });
+    }
     const a = this.row(m.a), b = this.row(m.b); if (!a || !b) return none;
     // the same two people can only move the rankings a few times a day
     const n = this.sql.exec('SELECT COUNT(*) c FROM matches WHERE win IS NOT NULL AND t>? AND ((a=? AND b=?) OR (a=? AND b=?))', Date.now() - 86400000, m.a, m.b, m.b, m.a).one().c, counts = n < 4;
@@ -337,6 +388,6 @@ export class Lobby extends DurableObject {
     for (const w of this.live()) { const id = this.at(w).id; if (id === a.id || id === b.id) { this.tell(w, { me: this.card(this.row(id)) }); this.top(w) } }
     return [a, b].map((p, i) => { const x = i ? 1 - s : s, c = this.card(this.row(p.id)); return { win: x, d: c.r - Math.round(p.r), same: counts ? 0 : 1, me: c } });
   }
-  webSocketClose(ws, code) { this.rate.delete(ws); ws.serializeAttachment({ gone: 1 }); try { ws.close(code >= 3000 && code < 5000 ? code : 1000) } catch (e) {} this.count() }
-  webSocketError(ws) { this.rate.delete(ws); ws.serializeAttachment({ gone: 1 }); this.count() }
+  webSocketClose(ws, code) { this.rate.delete(ws); const id = this.at(ws).id; ws.serializeAttachment({ gone: 1 }); try { ws.close(code >= 3000 && code < 5000 ? code : 1000) } catch (e) {} if (id && !this.sock(id)) this.palsNear(id); this.count() }
+  webSocketError(ws) { this.rate.delete(ws); const id = this.at(ws).id; ws.serializeAttachment({ gone: 1 }); if (id && !this.sock(id)) this.palsNear(id); this.count() }
 }

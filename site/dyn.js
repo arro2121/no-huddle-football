@@ -19,8 +19,8 @@ function dyWeek(played){FR.nw_=[];for(const L of[FR.ros,FR.bn])for(const p of L)
  // it happens to everyone: a star on the other side can miss your game too
  const o=myGame();FR.fo=null;if(o!==null&&o!==undefined&&Math.random()<.16&&FR.ph=='reg'){const s=[0,1,2,6,7,8][rnd(6)|0],p=FR.tm[o].pl[s];if(p)FR.fo={o,s,n:p.n,d:.2+p.o*.12}}}
 const foD=i=>FR.fo&&FR.fo.o==i?FR.fo.d:0;
-function hurtCard(){const L=FR.ros.filter(p=>p.inj>0),f=FR.fo&&FR.fo.o==myGame()?`<p class="ls">Good news: their ${POS[FR.fo.s][1].toLowerCase()} ${sur(FR.fo.n)} is out this week.</p>`:'';if(!L.length&&!f)return'';return card(L.length?'Injury report':'',L.map(p=>row(p,'',`${out_(p)}. ${sur(FR.bn[p.s].n)}, ${rate(FR.bn[p.s].o)}, starts for him`)).join('')+f)}
-function benchCard(){return`<h3>Backups</h3><p class="ls">They play when a starter is hurt or needs a breather.</p>${FR.bn.map((p,s)=>row(p,`<button class="mb" data-sw="${s}">Start him</button>`,`${rate(p.o)} overall, age ${p.age}. Behind ${sur(FR.ros[s].n)}, ${rate(FR.ros[s].o)}`)).join('')}`}
+function hurtCard(){const L=FR.ros.filter(p=>p.inj>0),f=FR.fo&&FR.fo.o==myGame()?`<p class="ls">Good news: their ${POS[FR.fo.s][1].toLowerCase()} ${sur(FR.fo.n)} is out this week.</p>`:'';if(!L.length&&!f)return'';return card(L.length?'Injury report':'',L.map(p=>row(p,'',`${out_(p)}. ${sur(FR.bn[p.s].n)}, ${rt_(FR.bn[p.s])}, starts for him`)).join('')+f)}
+function benchCard(){return`<h3>Backups</h3><p class="ls">They play when a starter is hurt or needs a breather.</p>${FR.bn.map((p,s)=>row(p,`<button class="mb" data-sw="${s}">Start him</button>`,`${rt_(p)} overall, age ${p.age}. Behind ${sur(FR.ros[s].n)}, ${rt_(FR.ros[s])}`)).join('')}`}
 function benchSwap(s){const a=FR.ros[s],b=FR.bn[s];a.s=b.s=s;FR.ros[s]=b;FR.bn[s]=a;saveFr()}
 const benchPay=()=>(FR.bn||[]).reduce((a,p)=>a+(p&&p.o>2.5?salOf(p.o):0),0);
 // ---- tired legs. The four men who carry and catch, plus the quarterback ----

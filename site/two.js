@@ -1,0 +1,17 @@
+// Two-way career: one player, both sides of the ball. When possession changes you stay on the field.
+const OFFP=['QB','RB','WR'],DEFP=['LB','CB'],isD_=p=>p=='LB'||p=='CB',twOpt=p=>isD_(p)?OFFP:DEFP;
+// borrow the one-position code for the second position
+function asP2(f){const p=CR.pos,a=CR.at,s=CR.st;CR.pos=CR.p2;CR.at=CR.at2;CR.st=CR.st2||{};try{return f()}finally{CR.pos=p;CR.at=a;CR.st=s}}
+const ovr2=()=>CR.p2?Math.round(CR.at2.reduce((a,v)=>a+v,0)/4):0;
+function twAdd(p){if(!CPOS[p]||isD_(p)==isDef())return;const o=ovr(),b=CPOS[p].st,m=b.reduce((a,v)=>a+v,0)/4;CR.p2=p;CR.at2=b.map(v=>clamp(Math.round(v+(o-m)-(CR.gp||CR.hist.length?6:2)),45,95));CR.st2={};CR.car2=CR.car2||{hs:{},col:{},pro:{}};CR.g=null}
+// the man you are changes with the ball
+function twFlip(){const c=G&&G.cr;if(!c||!CR||!CR.p2||MODE!='cr')return;const d=G.poss==1,p=d==isDef()?CR.pos:CR.p2;c.def=d;G.hd=d?c.hD:c.hO;if(c.pos!=p){c.pos=p;S.me=null;if((save.seen.tw||0)<4&&!home){save.seen.tw=(save.seen.tw||0)+1;setTimeout(()=>{if(!home)pop('You stay on. '+CPOS[p].n)},700)}}}
+function twPlay(g){if(!CR.p2)return;const[u,x]=crUps(),[v,y]=asP2(crUps),t=(CR.tm[CR.ht]-.5)*1.2,E=G.ups;for(const k of['rush','cover'])E[k]=isDef()?u[k]:v[k];for(const k of['arm','focus','legs','hands','juke','line'])E[k]=isDef()?v[k]:u[k];const D=isDef()?x:y,O=isDef()?y:x;G.cr.x={...D,pow:O.pow};G.cr.hO=clamp(G.hd-(isDef()?.34*path_().h:0),.04,1);G.cr.hD=clamp(G.hd+(isDef()?0:.34*path_().h),.04,1);if(CR.pos!='QB'&&CR.pos!='RB'&&CR.pos!='WR')G.cr.vis=asP2(visOf);twFlip()}
+// after the game: a line and a grade for each side
+function twBook(w,pa,sim){if(!CR.p2)return null;const x=sim?asP2(crFake):asP2(crStats),g=asP2(()=>crGrade(x,w,pa));plus(CR.st2=CR.st2||{},x);return{x,g}}
+const twFacts=R=>R.t2?`<div class="facts tw_"><small>${CPOS[CR.p2].n}, grade ${grade_(R.t2.g)}</small>${CSTAT[CR.p2].map(([k,n])=>`<div><b>${nf(R.t2.x[k]||0)}</b>${n.toLowerCase()}</div>`).join('')}</div>`:'';
+function twYear(A){if(!CR.p2)return;plus((CR.car2=CR.car2||{hs:{},col:{},pro:{}})[CR.ph]||{},CR.st2||{});const v1=crVal(CR.pos,CR.st,CR.ph,CR.gp),v2=crVal(CR.p2,CR.st2||{},CR.ph,CR.gp);if(v1>=.55&&v2>=.55)A.push('Two-Way Player of the Year');else if(v2>=.7)A.push('All-League '+CPOS[CR.p2].n.toLowerCase());CR.st2p=CR.st2;CR.st2={}}
+const twCard=()=>{if(CR.ph=='end')return'';if(!CR.p2)return card('Play both ways',`<p>Pick a second position on the other side of the ball. You stay on the field all game and can win awards at both.</p><div class="sg" role="group">${twOpt(CR.pos).map(p=>`<button data-tw="${p}">${CPOS[p].n}</button>`).join('')}</div>`);
+ const h=asP2(crUpg).replace(/data-tr=/g,'data-t2=').replace(/<button class="btn b" id="au">.*?<\/button>/,'').replace(/<h3>.*?<\/h3><p>.*?<\/p>/,`<h3>${CPOS[CR.p2].n}, ${ovr2()} overall</h3>`);return`<div id="upg2">${h}</div><p class="ls"><button class="mb x" data-twx>Go back to one position</button></p>`};
+function twBind(){const re=()=>{const y=$('sheet').scrollTop;crHome();$('sheet').scrollTop=y};on('[data-tw]',b=>{twAdd(b.dataset.tw);saveCr();re()});on('[data-t2]',b=>{const i=+b.dataset.t2,c=trainC(CR.at2[i]);if(CR.pts<c||CR.at2[i]>98)return;CR.pts-=c;CR.at2[i]++;saveCr();re()});on('[data-twx]',b=>{if(!b.dataset.s){b.dataset.s=1;b.textContent='You lose those skills. Tap again';return}delete CR.p2;delete CR.at2;delete CR.st2;CR.g=null;saveCr();re()})}
+const twStat=()=>CR.p2?card(CPOS[CR.p2].n+' this season',`<p>${cline(CR.st2||{},CR.p2)}</p>`):'';
