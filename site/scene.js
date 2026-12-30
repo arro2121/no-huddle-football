@@ -704,7 +704,7 @@ function render_(dt){if(!STY)edges();const rdt=dt;if(!STY)heal();if(SLO<1&&!STY)
  looseR.visible=!!S.loose&&S.ph=='loose';if(S.loose){looseR.position.set(S.loose.x,.04,-S.loose.y);looseR.scale.setScalar(1.2+Math.sin(now*14)*.25)}
  if(goldOn()&&(S.ph!='air'||S.ball.t/S.ball.T>.45))for(const m of[ring,dotR,jumpR,...lock])m.visible=false;
  if(S.ph!='pre'&&!home&&dt>.001){record();rpNote()}
- goldFx(dt);opDraw(dt);camera(rdt);if(PH){sun2.shadow.autoUpdate=false;if(shN=!shN)sun2.shadow.needsUpdate=true}grass.material.uniforms.ctr.value.set(lerp(cp.x,cp.tx,.8),lerp(cp.z,cp.tz,.8));
+ goldFx(dt);(opDraw(dt),hudDraw(dt));camera(rdt);if(PH){sun2.shadow.autoUpdate=false;if(shN=!shN)sun2.shadow.needsUpdate=true}grass.material.uniforms.ctr.value.set(lerp(cp.x,cp.tx,.8),lerp(cp.z,cp.tz,.8));
  if(!calm&&Math.random()<(S.ph=='dead'?.35:.06)){const p=flash.geometry.attributes.position,s=Math.random()<.5?-1:1,k=rnd(4,16);p.setXYZ(rnd(8)|0,s*(31+k),3+k*.55,rnd(-112,12));p.needsUpdate=true}
  shoot();
 }
