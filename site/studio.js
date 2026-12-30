@@ -2,7 +2,7 @@
 let rwS=null,rwB=null;const RWC=['rd','sc','st','ps','tl','hot','mk'];
 const rwCan=()=>!MP&&!home&&!DY&&!crOn()&&/^(run|fr|ex)$/.test(MODE);
 // called at every snap
-function rwKeep(){rwS=rwB=null;clearRec();RP.st={};RP.vid=null;if(!rwCan()||G.poss||G.pat||G.rw||G.ko)return;const g={};for(const k in G){const v=G[k];g[k]=v&&typeof v=='object'&&RWC.includes(k)?JSON.parse(JSON.stringify(v)):v}rwS={g,play:S.play}}
+function rwKeep(){S.clp=0;rwS=rwB=null;clearRec();RP.st={};RP.vid=null;if(!rwCan()||G.poss||G.pat||G.rw||G.ko)return;const g={};for(const k in G){const v=G[k];g[k]=v&&typeof v=='object'&&RWC.includes(k)?JSON.parse(JSON.stringify(v)):v}rwS={g,play:S.play}}
 // called when the play is in the books: was it bad enough to want back?
 function rwJudge(over){const s=rwS,e=S.res;rwS=rwB=null;if(!s||!e||over||REC.length<30||S.k||S.pen&&S.pen.acc||e.type=='td'&&!e.td||e.type=='fg'||e.type=='punt')return;const lost=G.poss!=0||e.type=='int'||e.type=='ret';if(lost||e.type=='sack'||s.g.down>=3&&(e.type=='inc'||e.y<s.g.first))rwB=s}
 function rwUI(){const b=$('rw_'),o=!!rwB&&!RP.on&&!home&&S.ph=='pre'&&!(S.cad>0)&&!$('pre').hidden&&$('sheet').hidden;if(b.hidden==o)b.hidden=!o}

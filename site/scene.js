@@ -661,7 +661,7 @@ function render_(dt){if(!STY)edges();const rdt=dt;if(!STY)heal();if(SLO<1&&!STY)
  sides_();
  crowdU.t.value=now;crowdU.c.value=lerp(crowdU.c.value,S.ph=='dead'&&S.res&&(S.res.type=='td'||S.res.type=='int'||S.res.type=='ret'||S.res.type=='sack'||S.res.big)?1:S.ko&&S.ph!='pre'&&S.ph!='dead'?.9:S.ph=='ret'||S.ph=='loose'?.85:S.ph=='run'?(G.rvw?.8:.4):S.tk>0?.6:G&&G.rvw&&!home?.52:.08,1-Math.exp(-3*dt));for(const l of scene.leds)l.offset.x=now*.02;
  dirtU.value=home?.05:G.ot?1:clamp(1-G.clock/300,0,1);moveSparks(dt);for(const q of pool[0])q.m.material.au.value=S.tk>0?.75+.25*Math.sin(now*9):0;
- if(RP.on){recall(RP.i);rpTrail();studioDraw(dt);detail();blob.instanceMatrix.needsUpdate=true;for(const m of[losL,fdL,dash,ring,dotR,dots,userR,tellB,jumpR,gapA,looseR,aimR,...lock])m.visible=false;camera(dt);grass.material.uniforms.ctr.value.set(lerp(cp.x,cp.tx,.8),lerp(cp.z,cp.tz,.8));shoot();return}
+ if(RP.on){if(CLP.on)clipStep(dt);recall(RP.i);rpTrail();studioDraw(dt);detail();blob.instanceMatrix.needsUpdate=true;for(const m of[losL,fdL,dash,ring,dotR,dots,userR,tellB,jumpR,gapA,looseR,aimR,...lock])m.visible=false;CLP.on?clipCam(dt):camera(dt);grass.material.uniforms.ctr.value.set(lerp(cp.x,cp.tx,.8),lerp(cp.z,cp.tz,.8));shoot();if(CLP.on)clipDraw();return}
  if(rpT&&rpT.visible)rpT.visible=false;studioDraw(dt);S.all.forEach((p,i)=>pose(p,i,dt));officials(dt);detail();blob.instanceMatrix.needsUpdate=true;
  if(!home&&dt>.001&&S.ph!='pre')for(const p of S.all){const v=hyp(p.vx,p.vy);if((v>6||p==S.run&&S.burst>0)&&Math.random()<dt*(p==S.run?16:3.5))kickUp(p.x,p.y,p==S.run?4:2,1.6,-p.vx*.12,-p.vy*.12)}
  const b=S.ball,D=G.poss?-1:1,hold=S.run&&S.ph!='air'?S.run:S.ph=='pass'&&S.scr?S.qb:S.res&&S.res.type=='int'?S.res.p:S.ph=='hand'?S.qb:null;
