@@ -1,0 +1,22 @@
+{
+  "name": "no-huddle-football-iphone",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "build": "node build.mjs && cap sync ios",
+    "open": "npm run build && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/app": "9.0.3",
+    "@capacitor/cli": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/preferences": "9.0.3",
+    "@capacitor/share": "9.0.3",
+    "@capacitor/splash-screen": "9.0.3"
+  }
+}
