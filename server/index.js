@@ -178,7 +178,7 @@ const month = (t = Date.now()) => { const d = new Date(t); return d.getUTCFullYe
 const BOTS = ['Raven', 'Bison', 'Viper', 'Comet', 'Falcon', 'Badger', 'Rhino', 'Panther', 'Hornet', 'Grizzly', 'Jaguar', 'Mustang'], RND = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const CUPWAIT = 25000, CUPMAX = 25 * 60000, CUPSHOW = 90000;
 
-const MODES = ['q99', 'q80', 'quick', 'draft'];
+const MODES = ['q99', 'q80', 'quick', 'draft', 'mt'];
 export class Lobby extends DurableObject {
   rate = new Map();
   constructor(ctx, env) {
@@ -268,11 +268,12 @@ export class Lobby extends DurableObject {
   top(ws) { this.tell(ws, { top: this.sql.exec('SELECT name,r,w,l FROM players WHERE w+l>0 AND sm=? ORDER BY r DESC, w DESC LIMIT 25', month()).toArray().map(p => [p.name, Math.round(p.r), p.w, p.l]) }) }
   // the closest rating in the waiting line, and someone who wants the same kind of match before anyone else
   async pair(ws) {
-    const mine = this.at(ws), me = this.row(mine.id), fast = m => m && m !== 'draft', off = x => { const o = this.at(x.w).m; return o === mine.m ? 0 : fast(o) && fast(mine.m) ? 1 : 2 };
+    const mine = this.at(ws), me = this.row(mine.id), fast = m => m && m !== 'draft' && m !== 'mt', off = x => { const o = this.at(x.w).m; return o === mine.m ? 0 : fast(o) && fast(mine.m) ? 1 : 2 };
     const L = this.live().filter(w => w !== ws && this.at(w).q && this.at(w).id !== me.id).map(w => ({ w, p: this.row(this.at(w).id) })).filter(x => x.p).sort((a, b) => off(a) - off(b) || Math.abs(a.p.r - me.r) - Math.abs(b.p.r - me.r));
     if (!L.length) return;
     // two different wishes: whoever has waited longer gets theirs
-    const o = L[0], om = this.at(o.w).m; return this.open(o.w, o.p, ws, me, om && mine.m ? om : 'draft');
+    const o = L[0], om = this.at(o.w).m; // My Team needs a card lineup, so it is only played when both asked for it
+    return this.open(o.w, o.p, ws, me, om !== mine.m && (om === 'mt' || mine.m === 'mt') ? (om === 'mt' ? mine.m : om) || 'draft' : om && mine.m ? om : 'draft');
   }
   async open(wa, a, wb, b, mode, cup, fr) {
     const id = hex(16), seats = [{ t: hex(12) }, { t: hex(12) }], ids = [a.id, b.id], W = [wa, wb], wk = hex(12), first = crypto.getRandomValues(new Uint8Array(1))[0] & 1;
