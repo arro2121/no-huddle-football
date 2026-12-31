@@ -2,39 +2,39 @@ let LVK='pro';
 // Pro Football League: 32 teams, two conferences, eight divisions.
 // [nickname, colour, city, second colour, stadium, what stands behind it, uniform: helmet, pants, stripes]
 const LG=[
- ["Stampede", "#1f4f9e", "Buffalo", "#c8303a", "open", "hills", "210"],
- ["Barracudas", "#0f7f86", "Miami", "#e8772e", "open", "coast", "210"],
- ["Minutemen", "#2a3a63", "New England", "#b52b38", "open", "hills", "030"],
- ["Aviators", "#17603f", "New York", "#e6e9ec", "bowl", "city", "111"],
- ["Blackbirds", "#4a2f86", "Baltimore", "#c9a23a", "open", "city", "330"],
- ["Tigers", "#b5541a", "Cincinnati", "#17181b", "open", "city", "131"],
- ["Hounds", "#6b3d20", "Cleveland", "#d9641e", "open", "coast", "411"],
- ["Ironmen", "#2b2c30", "Pittsburgh", "#e0b020", "open", "city", "321"],
- ["Lawmen", "#22345c", "Houston", "#b3263a", "dome", "city", "112"],
- ["Stallions", "#2c62a8", "Indianapolis", "#e6e9ec", "dome", "city", "210"],
- ["Leopards", "#0d6a70", "Jacksonville", "#c79a2e", "park", "coast", "321"],
- ["Spartans", "#3a6f9e", "Tennessee", "#c23340", "open", "city", "212"],
- ["Mustangs", "#c0521c", "Denver", "#21345e", "open", "peaks", "411"],
- ["Captains", "#b3202c", "Kansas City", "#e2a72e", "open", "hills", "110"],
- ["Marauders", "#3c4148", "Las Vegas", "#b9bec6", "dome", "desert", "002"],
- ["Surge", "#1b73a6", "Los Angeles", "#f0bf2f", "open", "city", "220"],
- ["Wranglers", "#33507c", "Dallas", "#aeb6c0", "dome", "city", "000"],
- ["Goliaths", "#28489c", "New York", "#b3202c", "open", "city", "101"],
- ["Talons", "#14595a", "Philadelphia", "#aab1b8", "open", "city", "112"],
- ["Admirals", "#6e1f35", "Washington", "#d9a32e", "bowl", "city", "121"],
- ["Kodiaks", "#24304f", "Chicago", "#cc5a22", "park", "city", "110"],
- ["Pumas", "#2f78ad", "Detroit", "#aeb6bd", "dome", "city", "001"],
- ["Lumberjacks", "#2f5a34", "Green Bay", "#e0aa28", "park", "hills", "421"],
- ["Norsemen", "#5a3192", "Minnesota", "#edb82c", "dome", "city", "111"],
- ["Firebirds", "#8f2430", "Atlanta", "#17181b", "dome", "city", "332"],
- ["Wildcats", "#1c6f9c", "Carolina", "#17181b", "open", "city", "300"],
- ["Knights", "#7a6a45", "New Orleans", "#17181b", "dome", "city", "431"],
- ["Corsairs", "#a83a24", "Tampa Bay", "#5b544b", "open", "coast", "022"],
- ["Redtails", "#96233f", "Arizona", "#e8e2d6", "open", "desert", "210"],
- ["Bighorns", "#3350b0", "Los Angeles", "#e8bd30", "open", "hills", "121"],
- ["Prospectors", "#a32a2a", "San Francisco", "#c49a4a", "open", "coast", "421"],
- ["Ospreys", "#27566b", "Seattle", "#74b843", "open", "peaks", "142"]];
-const TEAMS=LG,CONF=['American','National'],DIVN=['East','North','South','West'],LEAGUE='Pro Football League',BOWL='Grand Bowl';
+ ["Stampede", "#2e5d3b", "Albany", "#e6d3a3", "open", "hills", "420"],
+ ["Barracudas", "#34358a", "Norfolk", "#a9d23c", "open", "coast", "241"],
+ ["Minutemen", "#525a2c", "Richmond", "#e3c565", "open", "hills", "420"],
+ ["Aviators", "#3a88bd", "Providence", "#7a1e36", "bowl", "city", "411"],
+ ["Blackbirds", "#2c3038", "Duluth", "#38c4c2", "open", "coast", "410"],
+ ["Tigers", "#0f6b4f", "Omaha", "#1a1a1e", "open", "city", "312"],
+ ["Hounds", "#702a3c", "Grand Rapids", "#a9cfe6", "open", "hills", "421"],
+ ["Ironmen", "#4d5b69", "Toledo", "#e8623a", "open", "city", "122"],
+ ["Lawmen", "#6f4d2c", "El Paso", "#e3b04b", "dome", "desert", "111"],
+ ["Stallions", "#8a2e5c", "Lexington", "#e8e2d8", "dome", "hills", "240"],
+ ["Leopards", "#93691f", "Mobile", "#1d1d22", "park", "coast", "331"],
+ ["Spartans", "#c4473a", "Huntsville", "#27314d", "open", "city", "411"],
+ ["Mustangs", "#64811f", "Cheyenne", "#22304a", "open", "peaks", "411"],
+ ["Captains", "#0c746c", "Long Beach", "#f0dcae", "open", "coast", "411"],
+ ["Marauders", "#5d2c7c", "Reno", "#38d3b3", "dome", "desert", "112"],
+ ["Surge", "#c03a68", "Honolulu", "#ffd166", "open", "coast", "240"],
+ ["Wranglers", "#9a5a1f", "Syracuse", "#1f3a4d", "dome", "city", "411"],
+ ["Goliaths", "#4552ab", "Newark", "#f0e6c8", "open", "city", "422"],
+ ["Talons", "#b34a1e", "Wilmington", "#f3ead8", "open", "city", "140"],
+ ["Admirals", "#1f3f8f", "Bridgeport", "#8fe0d0", "bowl", "coast", "411"],
+ ["Kodiaks", "#5c4632", "Anchorage", "#8fd0e8", "park", "peaks", "412"],
+ ["Pumas", "#7c2050", "Des Moines", "#8ad1c2", "dome", "city", "411"],
+ ["Lumberjacks", "#29473a", "Eau Claire", "#d9482f", "park", "hills", "411"],
+ ["Norsemen", "#2c6e80", "Fargo", "#d9482f", "dome", "hills", "112"],
+ ["Firebirds", "#c95f18", "Baton Rouge", "#4c2468", "dome", "city", "412"],
+ ["Wildcats", "#2f8f5a", "Little Rock", "#3b1f4f", "open", "hills", "411"],
+ ["Knights", "#2f3f94", "Charleston", "#f0b9a0", "dome", "city", "411"],
+ ["Corsairs", "#144754", "Galveston", "#e9e2cf", "open", "coast", "411"],
+ ["Redtails", "#a0522d", "Santa Fe", "#45b8ab", "open", "desert", "420"],
+ ["Bighorns", "#55606e", "Boise", "#d0442f", "open", "peaks", "211"],
+ ["Prospectors", "#7d6414", "Fresno", "#1f3a2c", "open", "hills", "121"],
+ ["Ospreys", "#46546d", "Portland", "#f5d547", "open", "peaks", "142"]];
+const TEAMS=LG,CONF=['Union','Frontier'],DIVN=['Iron','River','Delta','Canyon'],LEAGUE='Pro Football League',BOWL='Grand Bowl';
 let HT=13;
 const shade=(c,k)=>'#'+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(c.slice(i,i+2),16)*k)).toString(16).padStart(2,'0')).join('');
 const us=(k=1)=>shade(LG[HT][1],k),uN=()=>LG[HT][0],UN=()=>uN().toUpperCase(),full=i=>LG[i][2]+' '+LG[i][0];
@@ -61,7 +61,7 @@ const MOM=[
 const GOALS=[['Throw 2 touchdown passes',(t,G)=>(t.pt||0)>1],['Run for 50 yards',t=>(t.ry||0)>=50],['Get 2 sacks',(t,G)=>G.st.sack>1],['Intercept a pass',(t,G)=>G.st.int>0],['Score 24 points',(t,G)=>G.sc[0]>23],['Land 3 big hits',(t,G)=>(G.st.hit||0)>2],['Gain 150 yards',(t,G)=>G.st.yd>=150],['Break a 30 yard play',(t,G)=>(G.st.lg||0)>29],['Complete 8 passes',t=>(t.pc||0)>7],['Hold them to 10 or fewer',(t,G)=>G.sc[1]<11,1]];
 
 // ---------- Levels: 320 short situations, ten in each of the 32 stadiums, each with three stars ----------
-const PLACE=[[13,'Kansas City',4],[1,'Miami',1],[12,'Denver',3],[16,'Dallas',7],[3,'New York',0],[28,'Arizona',5]],BOSS=[4,5,1,2,7,0,6,11,9,8,10,3];
+const PLACE=[[13,4],[1,1],[12,3],[16,7],[3,0],[28,5]].map(([t,w])=>[t,LG[t][2],w]),BOSS=[4,5,1,2,7,0,6,11,9,8,10,3];
 {const used=PLACE.map(p=>p[0]),names=PLACE.map(p=>p[1]);[22,18,9,5,26,31,17,0,8,14,20,27,4,23,29,2,24,11,7,21,30,10,15,6,25,19].forEach((t,k)=>{if(used.includes(t))throw t;const c=LG[t][2],n=names.includes(c)?c+' '+LG[t][0]:c;names.push(c);PLACE.push([t,n,LG[t][4]=='dome'?7:[4,2,5,3,0,1,6][k%7]])})}
 const LT={run:[[84,2],[82,4],[80,5],[78,6],[76,7],[74,8]],p1:[[84,3],[80,5],[78,6],[74,7],[70,8],[66,9]],p2:[[80,4],[76,6],[70,7],[66,8],[60,9],[54,10]],fg:[[30,0],[36,5],[41,-8],[46,10],[50,-12],[54,14]],st:[[70,16,1],[68,14,2],[66,13,2],[64,12,2],[62,11,3],[60,10,3]],ret:[[45,4],[50,6],[60,7],[100,4],[100,5],[100,6]],dr:[[72,6],[66,7],[60,8],[54,9],[48,10],[40,10]]};
 const LRUN=['Sweep right','Off tackle left','Draw','Toss right','Inside run','Sweep left','Off tackle right','QB draw','Toss left','Dive'],LP1=['Smash','Bunch flat','Curls','Sail','Dagger','Levels'],LP2=['Four verts','Post corner','Fake post','Switch verts','Double move','Fake deep cross'];
