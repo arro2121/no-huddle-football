@@ -1,0 +1,70 @@
+2026-12-31 16:51:51.751 App[11915:44295] DiskCookieStorage changing policy from 2 to 0, cookie file: file:///Users/runner/Library/Developer/CoreSimulator/Devices/9BCEBB3C-0C28-41F3-AB47-A863C2F4A483/data/Containers/Data/Application/8AB8CD78-A51E-4F0B-B305-0D51EBDBCD8B/Library/Cookies/com.nohuddlefootball.app.binarycookies
+⚡️  Loading app at capacitor://localhost...
+SplashScreen.hideSplash: SplashScreen was automatically hidden after default timeout. You should call `SplashScreen.hide()` as soon as your web app is loaded (or increase the timeout). Read more at https://capacitorjs.com/docs/apis/splash-screen#hiding-the-splash-screen
+⚡️  To Native ->  SplashScreen hide 117745065
+⚡️  To Native ->  Preferences get 117745066
+⚡️  WebView loaded
+⚡️  TO JS undefined
+⚡️  TO JS {"value":null}
+⚡️  [log] - SELFTEST SHOT 00-loading
+⚡️  To Native ->  SplashScreen hide 117745067
+⚡️  TO JS undefined
+⚡️  To Native ->  App addListener 117745068
+⚡️  To Native ->  Preferences set 117745069
+⚡️  TO JS undefined
+⚡️  [log] - SELFTEST START 32695 ms
+⚡️  [log] - SELFTEST GPU Apple GPU webgl2 true film true
+⚡️  [log] - SELFTEST APP true CapacitorHttp,Console,WebView,CapacitorCookies,SystemBars,Haptics,App,Filesystem,Preferences,Share,SplashScreen
+⚡️  [log] - SELFTEST SCREEN 390 844 safe 47 34 dpr 3
+⚡️  [log] - SELFTEST SHOT 01-welcome
+⚡️  To Native ->  Preferences set 117745070
+⚡️  TO JS undefined
+⚡️  [log] - SELFTEST FPS home 4.8 worst 2054 ms, picture 0.76
+⚡️  [log] - SELFTEST SHOT 02-home
+⚡️  To Native ->  Preferences set 117745071
+⚡️  TO JS undefined
+⚡️  To Native ->  Haptics impact 117745072
+⚡️  To Native ->  Preferences set 117745073
+⚡️  TO JS undefined
+⚡️  TO JS undefined
+⚡️  To Native ->  Preferences get 117745074
+⚡️  TO JS {"value":"{\"run\":null,\"best\":0,\"mute\":false,\"seen\":{},\"pb\":[],\"q3\":1,\"lv\":{\"s\":{},\"t\":{},\"m\":0},\"dy\":{\"d\":20818,\"s\":0,\"n\":0,\"st\":0,\"ld\":0,\"b\":0,\"bs\":0,\"w\":0},\"q2\":0.76,\"tg\":{},\"tt\":{},\"ar\":{},\"camp\":1,\"gq\":
+⚡️  [log] - SELFTEST BACKUP true
+⚡️  [log] - SELFTEST SHARE true true video true video/mp4;codecs=avc1
+⚡️  To Native ->  Preferences set 117745075
+⚡️  TO JS undefined
+⚡️  [log] - SELFTEST SHOT 03-play-call
+⚡️  To Native ->  Haptics impact 117745076
+⚡️  TO JS undefined
+⚡️  To Native ->  Preferences set 117745077
+⚡️  TO JS undefined
+⚡️  [log] - SELFTEST AIM true
+⚡️  [log] - SELFTEST FPS passing 25.3 worst 96 ms, picture 0.95
+⚡️  To Native ->  Haptics impact 117745078
+⚡️  TO JS undefined
+⚡️  To Native ->  Haptics impact 117745079
+⚡️  TO JS undefined
+⚡️  [log] - SELFTEST AFTER THROW dead inc
+⚡️  To Native ->  Haptics impact 117745080
+⚡️  TO JS undefined
+⚡️  To Native ->  Haptics notification 117745081
+⚡️  TO JS undefined
+⚡️  [log] - SELFTEST SHOT 04-touchdown
+⚡️  To Native ->  Preferences set 117745082
+⚡️  TO JS undefined
+⚡️  [log] - SELFTEST SHOT 05-replay
+⚡️  [log] - SELFTEST SHOT 05-myteam
+⚡️  To Native ->  Preferences set 117745083
+⚡️  TO JS undefined
+⚡️  To Native ->  Preferences set 117745084
+⚡️  TO JS undefined
+⚡️  [log] - SELFTEST SEASON built in 1024 ms, worst frame after 1669 ms, see-through 1 height 1349 play button 60
+⚡️  [log] - SELFTEST SHOT 06-season
+⚡️  [log] - SELFTEST SHOT 07-levels
+⚡️  [log] - SELFTEST SHOT 08-settings
+⚡️  [log] - SELFTEST ONLINE FlashComet98 1000
+⚡️  [log] - SELFTEST SHOT 09-online
+⚡️  To Native ->  Preferences set 117745085
+⚡️  TO JS undefined
+⚡️  [log] - SELFTEST FORGET 1
+⚡️  [log] - SELFTEST DONE
