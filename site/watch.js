@@ -9,7 +9,7 @@ function wtDial(){const W=WT,s=W.ws=new WebSocket(`${wsBase()}/match/${W.id}?t=$
 const wtSu=s=>({g:num(s.g),md:'',m:VSM[s.m]||s.m=='fast'?s.m:'fast',tm:LG[s.tm]?s.tm:0,ok:true,pk:pkOk(s.pk)});
 function wtTry(){const W=WT;if(!W||MP||!home)return;const p=$('wts_'),[a,b]=W.su;if(!p)return;if(!a||!b||!W.pr.some(x=>x&&x.gm&&x.gm.g)){if(performance.now()-W.at>2500||a)p.textContent=a&&a.m=='draft'?'They are still drafting. The game shows up as soon as it starts.':'Waiting for the next play.';return}
  // borrow the room code to work out the same teams both players see
- const A=wtSu(a),q=wtSu(b),old=SU;let T,R;SU={id:W.id,g:A.g,cur:A.m,tm:A.tm,pk:A.pk,first:!!W.f,on:{}};try{T=suTeams(q);R=rosters(q)}finally{SU=old}
+ const A=wtSu(a),q=wtSu(b),old=SU;let T,R;SU={id:W.id,g:A.g,cur:A.m,tm:A.tm,pk:A.pk,first:!!W.f,on:{md:W.md}};try{T=suTeams(q);R=rosters(q)}finally{SU=old}
  const net=()=>({ms:0}),PR={net,peers:()=>[],presence:async()=>{},leave:async()=>{}};MP={R:PR,spec:1,opp:'',n:W.n[1],id:W.id,ros:R,in:{a:0,w:0,cov:'c3',g:'',rdy:0,j:0},sa:0,sw:0,ring:[],ri:0,last:0,seen:performance.now(),tx:0,hu:-9,off:1e15,lat:.05,sn:0};
  HT0=HT;if(HT!=T[0]){HT=T[0];rebrand()}MODE='';VEN=-1;home=false;newGame(6,vsUps(R[0]),{clock:300,poss:1,ko:0,v:-1,foe:LG[T[1]],op:T[1],oup:vsUps(R[1])});G.wx=([...(W.id+A.g)].reduce((x,c)=>x*31+c.charCodeAt(0)>>>0,7)>>>5)%7;opened();presnap();$('app').classList.add('spc');const e=$('wtc');e.hidden=false;e.querySelector('b').textContent=W.n[0];e.querySelector('button').onclick=()=>{audio();wtOff();pals()}}
 // your friend's own packets are written from his side, so they are turned around to read like the opponent's

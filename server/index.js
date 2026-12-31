@@ -178,6 +178,7 @@ const month = (t = Date.now()) => { const d = new Date(t); return d.getUTCFullYe
 const BOTS = ['Raven', 'Bison', 'Viper', 'Comet', 'Falcon', 'Badger', 'Rhino', 'Panther', 'Hornet', 'Grizzly', 'Jaguar', 'Mustang'], RND = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 const CUPWAIT = 25000, CUPMAX = 25 * 60000, CUPSHOW = 90000;
 
+const MODES = ['q99', 'q80', 'quick', 'draft'];
 export class Lobby extends DurableObject {
   rate = new Map();
   constructor(ctx, env) {
@@ -233,8 +234,8 @@ export class Lobby extends DurableObject {
       ws.serializeAttachment({ id, q: 0, g: at.g, b: m.b === 1 ? 1 : 0, p: 0 }); this.tell(ws, { me: this.card(this.row(id)) }); if (m.f === 1) { this.pals(ws); this.palsNear(id) }
       if (m.b === 1) return; this.top(ws); const c = this.cupOf(id); if (c) this.cupTell(c); return this.count();
     }
-    // m: 'quick' goes straight to kickoff, 'draft' picks teams first. Phones with an older copy of the game send neither and always draft
-    if (m.a === 'find') { ws.serializeAttachment({ id: at.id, g: at.g, b: 0, p: at.p, q: at.q || now, m: m.m === 'quick' || m.m === 'draft' ? m.m : '' }); await this.pair(ws); return this.count() }
+    // m: 'q99' and 'q80' go straight to kickoff with every player rated 99 or 80, 'draft' picks teams first. Phones with an older copy of the game send neither and always draft
+    if (m.a === 'find') { ws.serializeAttachment({ id: at.id, g: at.g, b: 0, p: at.p, q: at.q || now, m: MODES.includes(m.m) ? m.m : '' }); await this.pair(ws); return this.count() }
     if (m.a === 'stop') { ws.serializeAttachment({ id: at.id, g: at.g, b: at.b, p: at.p, q: 0 }); return this.count() }
     if (m.a === 'again') return this.again(ws, at, m, now);
     // the game stays connected in the background for people with friends, so friends can see each other. It is not counted as looking for a game
@@ -267,7 +268,7 @@ export class Lobby extends DurableObject {
   top(ws) { this.tell(ws, { top: this.sql.exec('SELECT name,r,w,l FROM players WHERE w+l>0 AND sm=? ORDER BY r DESC, w DESC LIMIT 25', month()).toArray().map(p => [p.name, Math.round(p.r), p.w, p.l]) }) }
   // the closest rating in the waiting line, and someone who wants the same kind of match before anyone else
   async pair(ws) {
-    const mine = this.at(ws), me = this.row(mine.id), off = x => this.at(x.w).m === mine.m ? 0 : 1;
+    const mine = this.at(ws), me = this.row(mine.id), fast = m => m && m !== 'draft', off = x => { const o = this.at(x.w).m; return o === mine.m ? 0 : fast(o) && fast(mine.m) ? 1 : 2 };
     const L = this.live().filter(w => w !== ws && this.at(w).q && this.at(w).id !== me.id).map(w => ({ w, p: this.row(this.at(w).id) })).filter(x => x.p).sort((a, b) => off(a) - off(b) || Math.abs(a.p.r - me.r) - Math.abs(b.p.r - me.r));
     if (!L.length) return;
     // two different wishes: whoever has waited longer gets theirs
@@ -288,7 +289,7 @@ export class Lobby extends DurableObject {
     const g = this.sql.exec('SELECT * FROM matches WHERE id=?', m.id).toArray()[0]; if (!g || (g.a !== at.id && g.b !== at.id)) return;
     const them = g.a === at.id ? g.b : g.a, o = this.live().find(w => this.at(w).id === them), x = o && this.at(o);
     if (!o) return this.tell(ws, { rn: m.id });
-    if (x.ag === m.id && now - x.at < 60000) { const a = this.row(them), b = this.row(at.id); if (a && b) { await this.open(o, a, ws, b, m.m === 'quick' ? 'quick' : 'draft'); return this.count() } }
+    if (x.ag === m.id && now - x.at < 60000) { const a = this.row(them), b = this.row(at.id); if (a && b) { await this.open(o, a, ws, b, MODES.includes(m.m) ? m.m : 'draft'); return this.count() } }
     ws.serializeAttachment({ id: at.id, g: at.g, b: at.b, p: at.p, q: 0, ag: m.id, at: now }); this.tell(o, { ra: m.id });
   }
   // ---- friends. You add someone with the code they give you, and nothing is shared until they accept ----
@@ -317,7 +318,7 @@ export class Lobby extends DurableObject {
     if (!f.ok) return;
     if (m.a === 'finv') {
       if (!ow || this.at(ow).p === 2) return this.tell(ws, { fi: 'busy', c: m.c });
-      const mode = m.m === 'draft' ? 'draft' : 'quick'; ws.serializeAttachment({ ...at, iv: [o.id, mode, now] });
+      const mode = MODES.includes(m.m) ? m.m : 'quick'; ws.serializeAttachment({ ...at, iv: [o.id, mode, now] });
       const me = this.row(at.id); this.tell(ow, { inv: [this.code(me), me.name, mode] }); return;
     }
     // watch a friend's game. Only accepted friends, and only while that game is on
