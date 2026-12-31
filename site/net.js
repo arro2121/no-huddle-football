@@ -201,7 +201,7 @@ const face_=(t,p)=>face(t,p.s,p.n,p.id),pos_=s=>POS[s][0],gradeOf=R=>{const v=DP
 function myBox(){let p=0,r=0;const P=G.ps||{};for(const k in P)if(k[0]=='0'){p+=num(P[k].py);r+=num(P[k].ry)}return[Math.round(p),Math.round(r)]}
 function vsBox(){const a=myBox(),b=Array.isArray(MP.bx)?MP.bx.map(v=>num(v)):[0,0],row=(l,i)=>`<tr><td>${a[i]}</td><th>${l}</th><td>${b[i]||0}</td></tr>`;return a[0]+a[1]+b[0]+b[1]!=0?`<table class="bx"><tr><td>You</td><th></th><td>${MP.n}</td></tr>${row('Passing yards',0)}${row('Rushing yards',1)}</table>`:''}
 
-function suMode(m){SU.cur=m;SU.ok=/^q|fast|mt/.test(m)?1:0;SU.pk=[];Object.assign(SU,{sl:null,dk:-1,flt:'best'});SU.at=performance.now();suPub()}
+function suMode(m){SU.cur=m;if(m=='mt'&&save.mt&&save.mt.l)SU.tm=mtTm();SU.ok=/^q|fast|mt/.test(m)?1:0;SU.pk=[];Object.assign(SU,{sl:null,dk:-1,flt:'best'});SU.at=performance.now();suPub()}
 const units=R=>`<div class="un">${DP.map(s=>{const p=R[s];return`<span class="${!p?'no':p.o>=4.4?'hi':p.o<=2.8?'lo':''}"><small>${POS[s][0]}</small><b>${p?rate(p.o):'-'}</b></span>`}).join('')}</div>`;
 const sideCard=(t,l,s,R)=>`<div class="vc" style="--c:${LG[t][1]};--c2:${LG[t][3]}"><svg viewBox="0 0 40 40" aria-hidden="true">${crest(t)}</svg><div><small>${l}</small><b>${LG[t][0]}</b><small>${s}</small></div>${units(R)}</div>`;
 function suDraw(){if(!SU||SU.play||SU.on&&SU.res)return;const q=suPeer(),n=performance.now();

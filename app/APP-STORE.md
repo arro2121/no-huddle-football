@@ -42,7 +42,7 @@ CAREER
 Start in high school as a quarterback, running back, receiver, linebacker or cornerback. Earn offers, run the combine, get drafted and play your way to a statue. Then play as your son and try to beat your own numbers.
 
 MY TEAM
-Win games, open packs and build a lineup from more than 3,000 cards of fictional players in 45 sets, each with its own art. Take on 36 challenges, climb ten divisions and play your lineup against anyone online. Points only come from playing, and every pack shows its odds.
+Win games, open packs and build a lineup from more than 3,000 cards of fictional players in 45 sets, each with its own art. Beat 45 showdown teams, finish daily goals, climb ten divisions and play your lineup against anyone online. Points only come from playing, and every pack shows its odds.
 
 320 LEVELS
 Short challenges in 32 stadiums. They get hard. Most people will not finish them all.
