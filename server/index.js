@@ -76,6 +76,9 @@ export class Room extends DurableObject {
   rate = new Map();
   live(not) { return this.ctx.getWebSockets().filter(w => w !== not && w.readyState === 1 && !w.deserializeAttachment()?.gone) }
   tell(w, m) { try { w.send(m) } catch (e) {} }
+  // friends who came to watch only listen: nothing they send goes anywhere, and the players see how many there are
+  duo(not) { return this.live(not).filter(w => !w.deserializeAttachment()?.sp) }
+  crowd(not) { const n = this.live(not).length - this.duo(not).length; for (const w of this.duo()) this.tell(w, JSON.stringify({ $w: n })) }
   drop(w, code, why) { w.serializeAttachment({ ...w.deserializeAttachment(), gone: 1 }); try { w.close(code, why) } catch (e) {} }
 
   async fetch(req) {
@@ -91,24 +94,37 @@ export class Room extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
   webSocketMessage(ws, msg) {
-    if (ws.deserializeAttachment()?.gone) return;
+    const at = ws.deserializeAttachment(); if (at?.gone || at?.sp) return;
     if (typeof msg !== 'string' || msg.length > 6000) return this.drop(ws, 1009, 'too big');
     const now = Date.now(); let r = this.rate.get(ws); if (!r || now - r.t > 1000) this.rate.set(ws, r = { t: now, n: 0 });
     if (++r.n > 150) return;
-    const at = ws.deserializeAttachment();
-    if (at?.p !== undefined && msg.startsWith('{"$')) return this.report(at.p, msg);
+    if (at?.p !== undefined) {
+      // two friends may set up a line straight between their phones. Strangers never can, because it would show each the other's address
+      if (msg.startsWith('{"$":')) { if (at.fr) for (const w of this.duo(ws)) this.tell(w, msg); return }
+      if (msg.startsWith('{"$')) return this.report(at.p, msg);
+      this.keep(at.p, msg);
+    }
     for (const w of this.live(ws)) this.tell(w, msg);
   }
+  // the teams both players picked, for a friend who comes to watch later
+  su = ['', ''];
+  keep(p, msg) { if (!msg.includes('"su":{')) return; let x; try { x = JSON.stringify(JSON.parse(msg).d.su) } catch (e) { return } if (x === this.su[p]) return; this.su[p] = x; this.ctx.storage.put('su' + p, x) }
   webSocketClose(ws, code) { this.left(ws); try { ws.close(code >= 3000 && code < 5000 ? code : 1000) } catch (e) {} }
   webSocketError(ws) { this.left(ws) }
-  left(ws) { this.rate.delete(ws); if (!ws.deserializeAttachment()?.gone) for (const w of this.live(ws)) this.tell(w, 'by'); if (ws.deserializeAttachment()?.p !== undefined) this.ctx.storage.setAlarm(Date.now() + 20000) }
+  left(ws) { this.rate.delete(ws); if (ws.deserializeAttachment()?.sp) return this.crowd(ws); if (!ws.deserializeAttachment()?.gone) for (const w of this.duo(ws)) this.tell(w, 'by'); if (ws.deserializeAttachment()?.p !== undefined) this.ctx.storage.setAlarm(Date.now() + 20000) }
 
   // ---- ranked rooms: two sealed seats, and the room itself decides who won ----
   async setup(m) { await this.ctx.storage.put({ m, seen: [0, 0], res: [null, null] }); await this.ctx.storage.setAlarm(Date.now() + 25000) }
   async ranked(server, client, id) {
     const S = await this.ctx.storage.get(['m', 'seen', 'end']), m = S.get('m'), p = m ? m.seats.findIndex(s => s.t === id) : -1;
-    const others = this.live(), old = others.filter(w => w.deserializeAttachment()?.p === p);
-    this.ctx.acceptWebSocket(server); server.serializeAttachment({ id, p: p < 0 ? undefined : p });
+    if (m && m.wk && id === m.wk) {
+      const full = this.live().length - this.duo().length > 5, over = S.get('end'); this.ctx.acceptWebSocket(server); server.serializeAttachment({ id, sp: 1 });
+      if (full || over) this.drop(server, over ? 4004 : 4003, over ? 'over' : 'full');
+      else { const T = await this.ctx.storage.get(['su0', 'su1']); this.tell(server, JSON.stringify({ $s: [0, 1].map(k => [m.seats[k].t.slice(0, 6), T.get('su' + k) ? JSON.parse(T.get('su' + k)) : null]) })); this.crowd() }
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    const others = this.duo(), old = others.filter(w => w.deserializeAttachment()?.p === p);
+    this.ctx.acceptWebSocket(server); server.serializeAttachment({ id, p: p < 0 ? undefined : p, fr: m && m.fr ? 1 : 0 });
     if (p < 0) this.drop(server, 4004, 'nobody');
     else {
       for (const w of old) this.drop(w, 4001, 'replaced');
@@ -148,7 +164,7 @@ export class Room extends DurableObject {
   async settle(win) {
     const m = await this.ctx.storage.get('m'), end = await this.env.LOBBY.get(this.env.LOBBY.idFromName('main')).finish(m.id, win);
     await this.ctx.storage.put('end', end); await this.ctx.storage.setAlarm(Date.now() + 60000);
-    for (const w of this.live()) this.tell(w, JSON.stringify({ $e: end[w.deserializeAttachment().p] }));
+    for (const w of this.live()) { const a = w.deserializeAttachment(); this.tell(w, JSON.stringify(a.sp ? { $x: 1 } : { $e: end[a.p] })) }
   }
 }
 
@@ -179,6 +195,8 @@ export class Lobby extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS friends(a TEXT NOT NULL, b TEXT NOT NULL, ok INT NOT NULL, t INT NOT NULL, wa INT NOT NULL DEFAULT 0, wb INT NOT NULL DEFAULT 0, PRIMARY KEY(a,b))');
     if (!this.sql.exec('PRAGMA table_info(players)').toArray().some(c => c.name === 'fc')) this.sql.exec("ALTER TABLE players ADD COLUMN fc TEXT NOT NULL DEFAULT ''");
     if (!this.sql.exec('PRAGMA table_info(matches)').toArray().some(c => c.name === 'f')) this.sql.exec('ALTER TABLE matches ADD COLUMN f INT NOT NULL DEFAULT 0');
+    // wk: what a friend needs to watch this match: the key, the first six characters of each seat, who picks first, and the kind of match
+    if (!this.sql.exec('PRAGMA table_info(matches)').toArray().some(c => c.name === 'wk')) this.sql.exec("ALTER TABLE matches ADD COLUMN wk TEXT NOT NULL DEFAULT ''");
     this.sql.exec('CREATE TABLE IF NOT EXISTS cups(id TEXT PRIMARY KEY, t INT NOT NULL, st INT NOT NULL, s TEXT NOT NULL)');
   }
   at(w) { return w.deserializeAttachment() || {} }
@@ -222,7 +240,7 @@ export class Lobby extends DurableObject {
     // the game stays connected in the background for people with friends, so friends can see each other. It is not counted as looking for a game
     if (m.a === 'bg' || m.a === 'fg') { ws.serializeAttachment({ ...at, q: 0, b: m.a === 'bg' ? 1 : 0, p: 0 }); if (at.p) this.palsNear(at.id); if (m.a === 'fg') this.top(ws); return this.count() }
     if (m.a === 'st') { const p = [0, 1, 2].includes(m.p) ? m.p : 0; if (p !== (at.p || 0)) { ws.serializeAttachment({ ...at, p }); this.palsNear(at.id) } return }
-    if (typeof m.a === 'string' && /^f(ls|add|ok|no|inv|acc|dec)$/.test(m.a)) return this.friend(ws, at, m, now);
+    if (typeof m.a === 'string' && /^f(ls|add|ok|no|inv|acc|dec|wat)$/.test(m.a)) return this.friend(ws, at, m, now);
     if (m.a === 'cup' || m.a === 'cupg' || m.a === 'cupr' || m.a === 'cupx') return this.cup(ws, at, m, now);
     if (m.a === 'top') { this.tell(ws, { me: this.card(this.row(at.id)) }); return this.top(ws) }
     // three bot games set the starting rating, once, before any ranked game. The top tiers have to be earned against people
@@ -256,11 +274,11 @@ export class Lobby extends DurableObject {
     const o = L[0], om = this.at(o.w).m; return this.open(o.w, o.p, ws, me, om && mine.m ? om : 'draft');
   }
   async open(wa, a, wb, b, mode, cup, fr) {
-    const id = hex(16), seats = [{ t: hex(12) }, { t: hex(12) }], ids = [a.id, b.id], W = [wa, wb];
+    const id = hex(16), seats = [{ t: hex(12) }, { t: hex(12) }], ids = [a.id, b.id], W = [wa, wb], wk = hex(12), first = crypto.getRandomValues(new Uint8Array(1))[0] & 1;
     const spot = middle(this.at(wa).g, this.at(wb).g); W.forEach((w, p) => w.serializeAttachment({ id: ids[p], g: this.at(w).g, q: 0, p: 2 }));
-    this.sql.exec('DELETE FROM matches WHERE t<?', Date.now() - 86400000); this.sql.exec('INSERT INTO matches(id,a,b,t,win,f) VALUES(?,?,?,?,NULL,?)', id, ids[0], ids[1], Date.now(), fr ? 1 : 0);
-    await this.env.ROOMS.get(this.env.ROOMS.idFromName(id), spot ? { locationHint: spot } : undefined).setup({ id, seats });
-    const C = [this.card(a), this.card(b)], first = crypto.getRandomValues(new Uint8Array(1))[0] & 1;
+    this.sql.exec('DELETE FROM matches WHERE t<?', Date.now() - 86400000); this.sql.exec('INSERT INTO matches(id,a,b,t,win,f,wk) VALUES(?,?,?,?,NULL,?,?)', id, ids[0], ids[1], Date.now(), fr ? 1 : 0, [wk, seats[0].t.slice(0, 6), seats[1].t.slice(0, 6), first, mode].join(':'));
+    await this.env.ROOMS.get(this.env.ROOMS.idFromName(id), spot ? { locationHint: spot } : undefined).setup({ id, seats, wk, fr: fr ? 1 : 0 });
+    const C = [this.card(a), this.card(b)];
     W.forEach((w, p) => this.tell(w, { m: { id, t: seats[p].t, f: p === first ? 1 : 0, md: mode, me: C[p], opp: C[1 - p], ...(cup ? { cup } : {}), ...(fr ? { fr: 1 } : {}) } }));
     return id;
   }
@@ -301,6 +319,13 @@ export class Lobby extends DurableObject {
       if (!ow || this.at(ow).p === 2) return this.tell(ws, { fi: 'busy', c: m.c });
       const mode = m.m === 'draft' ? 'draft' : 'quick'; ws.serializeAttachment({ ...at, iv: [o.id, mode, now] });
       const me = this.row(at.id); this.tell(ow, { inv: [this.code(me), me.name, mode] }); return;
+    }
+    // watch a friend's game. Only accepted friends, and only while that game is on
+    if (m.a === 'fwat') {
+      const g = ow && this.at(ow).p === 2 && this.sql.exec("SELECT * FROM matches WHERE (a=? OR b=?) AND win IS NULL AND wk<>'' AND t>? ORDER BY t DESC LIMIT 1", o.id, o.id, now - 36e5).toArray()[0];
+      if (!g) return this.tell(ws, { fi: 'nw', c: m.c });
+      const [k, sa, sb, first, md] = g.wk.split(':'), i = g.a === o.id ? 0 : 1, x = this.row(i ? g.a : g.b);
+      return this.tell(ws, { wt: { id: g.id, k, s: i ? sb : sa, f: +first === i ? 1 : 0, md, n: [o.name, x ? x.name : 'Player'] } });
     }
     // accept and decline only work while the other person is still asking
     const x = ow && this.at(ow), live_ = x && Array.isArray(x.iv) && x.iv[0] === at.id && now - x.iv[2] < 45000;

@@ -1,0 +1,16 @@
+// Player legacy: your retired star's son picks up a ball. He gets a head start and a famous name, and everyone compares the two.
+const SNB={gold:[7,20],silver:[5,12],bronze:[3,6]},snOf=h=>SNB[TIER(h.l)[0]],snList=()=>(save.hall||[]).slice(-6).reverse();
+function snPick(d){const L=snList();if(!L.length)return'';const o=(i,n,s)=>`<button data-sn="${i}" aria-pressed="${(d.fam?d.fam.k:-1)==i}"><b>${n}</b><small>${s}</small></button>`;
+ return`<h3>Famous father?</h3><div class="snl">${o(-1,'Nobody','Make your own name')}${L.map(h=>o((save.hall||[]).indexOf(h),h.n,`${CPOS[h.pos].n}, ${TIER(h.l)[1].toLowerCase()} statue. Starts ${snOf(h)[0]} points better`)).join('')}</div>${d.fam?`<h3>Where do you start?</h3>${seg([['hs','High school'],['dr','The pro draft']],d.st0||'hs','s0')}<p class="ls">${d.st0=='dr'?'College is already behind you. Run the combine, then wait for your name.':'Follow him all the way, from high school to the pros.'}</p>`:''}`}
+function snSet(d,i){if(i<0){delete d.fam;d.st0='hs';return}const h=save.hall[i];d.fam={k:i,n:h.n,l:h.l,pos:h.pos,no:h.no,t:h.ht,aw:h.aw.length,st:h.st,y:h.y};d.l=sur(h.n).slice(0,11);if(d.f+' '+d.l==h.n)d.f=pick_(F1.filter(f=>f!=h.n.split(' ')[0]));d.pos=h.pos;d.no=h.no;d.p2=''}
+// right after the player is made
+function snStart(d){if(!d.fam)return;const[b,hy]=snOf(d.fam);CR.fam={...d.fam};CR.at=CR.at.map(v=>Math.min(95,v+b));CR.hy=clamp(CR.hy+hy,0,100);
+ if(d.st0=='dr'){const up=Math.round(clamp(76-ovr()+b*.7+(PATHS[d.path].b*.25),8,34));CR.at=CR.at.map(v=>Math.min(96,v+up+(rnd(5)|0)-2));if(CR.at2)CR.at2=CR.at2.map(v=>Math.min(94,v+up-3));CR.age=21;CR.hist.push({k:'col',t:CR.ht,y:'Junior year',a:20,w:8+(rnd(3)|0),l:2,st:{},n:[]});CR.ph='draft';CR.dr=null;CR.yr=3;CR.sc=80;CR.hy=clamp(CR.hy+20,0,90)}}
+// the family card: his numbers against yours
+function snCard(){const F=CR.fam;if(!F)return'';const k=TIER(F.l)[1].toLowerCase(),same=F.pos==CR.pos,me=crLegacy(),K=CSTAT[CR.pos][0],a=CR.ph=='pro'||CR.ph=='end'?(CR.car.pro[K[0]]||0)+(CR.sum?0:CR.st[K[0]]||0):0,b=same&&F.st?F.st[K[0]]||0:0,bar=(n,x,y)=>`<div class="snb"><span>${n}</span><b>${nf(x)} of ${nf(y)}</b><i class="dbr" style="--v:${Math.min(100,Math.round(x/Math.max(1,y)*100))}%"></i></div>`;
+ return card('Chasing your father',`<p>${F.n}, ${CPOS[F.pos].n.toLowerCase()}, ${F.y} pro ${F.y==1?'season':'seasons'} and a ${k} statue.</p>${CR.ph=='hs'||CR.ph=='col'?'<p class="ls">Every scout knows the name. Reach the pros and the count begins.</p>':bar('Legacy score',me,F.l)+(same&&b?bar(K[1],a,b):'')+(me>F.l?'<p class="did">You have passed him. The name is yours now.</p>':'')}`)}
+// one draft in three brings him home to his father's team
+function snDraft(d){if(!CR.fam||d.fm)return;d.fm=1;if(LG[CR.fam.t]&&Math.random()<.35)d.t=CR.fam.t}
+const snLine=d=>CR.fam&&d.t==CR.fam.t?` The same team his father ${CR.fam.n.split(' ')[0]} played for.`:'';
+// dynasty: now and then a rookie turns out to be the son of one of your legends
+function snRookies(L){if(FR.dr||Math.random()>.45)return L;const D=FR.sons=FR.sons||[],P=[...(FR.dy&&FR.dy.lg||[]).filter(l=>FR.yr-l.y>=2).map(l=>[l.n,l.s]),...(save.hall||[]).map(h=>[h.n,CPOS[h.pos].s])].filter(x=>!D.includes(x[0]));if(!P.length)return L;const[n,s]=P[rnd(P.length)|0],p=L[0];D.push(n);p.s=s;p.n=pick_(F1.filter(f=>f!=n.split(' ')[0]))+' '+sur(n);p.fa=n;p.o=half(Math.min(4,p.o+.8));return L}
