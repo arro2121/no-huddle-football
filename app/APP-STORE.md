@@ -41,6 +41,9 @@ Build one team for 20 years. Draft, trade, hire coaches and handle the phones on
 CAREER
 Start in high school as a quarterback, running back, receiver, linebacker or cornerback. Earn offers, run the combine, get drafted and play your way to a statue. Then play as your son and try to beat your own numbers.
 
+MY TEAM
+Win games, choose player cards and build a lineup. There are 160 fictional players to collect. You always see a card before you take it, and points only come from playing.
+
 320 LEVELS
 Short challenges in 32 stadiums. They get hard. Most people will not finish them all.
 

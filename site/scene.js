@@ -402,6 +402,9 @@ const T=new Float32Array(64),Mk=new Float32Array(16),Lq=new Float32Array(64);let
 const eul=(b,x,y=0,z=0,w=1)=>{qa.setFromEuler(ea.set(x,y,z));T[b*4]=qa.x;T[b*4+1]=qa.y;T[b*4+2]=qa.z;T[b*4+3]=qa.w;Mk[b]=w};
 function stance(o){const hp=o.tor*.35,re=(a,k)=>.42*Math.cos(a)+.42*Math.cos(a-k)+.09;eul(0,hp,(o.yaw||0)*-.35);eul(1,o.tor*.3,(o.yaw||0)*.6);eul(2,o.tor*.35,(o.yaw||0)*.75);eul(3,o.hd,-(o.yaw||0)*.95);eul(4,o.ul,0,o.zl);eul(5,o.fl);eul(6,.15);eul(7,o.ur,0,o.zr);eul(8,o.fr);eul(9,.15);eul(10,o.tl-hp,0,-.09);eul(11,-o.kl);eul(12,-(o.tl-o.kl));eul(13,o.tr-hp,0,.09);eul(14,-o.kr);eul(15,-(o.tr-o.kr));Th=Math.max(re(o.tl,o.kl),re(o.tr,o.kr))}
 const UP=[0,.55,1,.6,1,1,1,1,1,1,0,0,0,0,0,0];
+// a feet-first slide: he sits back onto one hip with that leg folded under him, the other leg reaching ahead, the ball high and tight, then sits up once he has stopped
+function slidePose(q,p,t,v){const e=clamp(t/.30,0,1),k=e*e*(3-2*e),u=clamp((t-.95)/.55,0,1),s=u*u*(3-2*u),j=v>1?Math.sin(t*46)*.035*Math.min(1,v/5):0,A=q.sld,lead=lerp(.75,1.42,k),lk=lerp(.9,.16+.5*s,k),fold=lerp(.35,1.38,k),fk=lerp(1.3,2.25-.25*s,k);
+ stance({tor:lerp(.18,.98-.62*s,k)+j,yaw:(A?-.16:.16)*k,hd:lerp(0,-.55+.35*s,k),tl:A?fold:lead,tr:A?lead:fold,kl:A?fk:lk,kr:A?lk:fk,ul:lerp(.3,-.75-.1*s,k),ur:.4,fl:lerp(1.1,.55-.3*s,k),fr:1.7,zl:-.55*k,zr:.05});Th=lerp(.72,.155,k)}
 function clipUp(c,f,full){T.fill(0);Th=sample(CL[c],f,false,T,1);for(let b=0;b<16;b++)Mk[b]=full?1:UP[b]}
 function rigOf(i){return i<10?pool[G.poss][i]:pool[1-G.poss][DEFMAP[i-10]]}
 // ---- the pass: a whole-body throw, posed from measured quarterback mechanics ----
@@ -509,22 +512,25 @@ function pose(p,i,dt){
  // ---- one-off captured moves ----
  const start_=(c,rate,from=0,to)=>{q.act={c,f:from,rate,to:to||CL[c].n-1.01}};
  if(!dead)q.cel=0;else if(td&&!q.act&&!p.fall&&S.dt>1&&v<1.5&&!q.cel&&!calm){q.cel=1;const L=['flip','cart','chick','patch','strut','flip'];start_(!G.poss&&save.cb?[0,'flip','cart','chick','patch','strut'][save.cb]||'flip':L[Math.abs(Math.round(S.run.x*7+S.res.y*3+G.clock))%6],1);q.act.cel=1}
- if(p.fall>0){if(!q.down){const e=S.res;let back=e&&e.slide&&R?1:0;if(back);else if(R&&e&&e.hx!==undefined)back=(e.hx*Math.sin(p.h)+e.hy*Math.cos(p.h))<-1;else if(!R&&!(e&&e.p==p||p.wr))back=Math.random()<.5;q.down=1;q.fs=rnd(-.5,.5);if(R&&e&&e.hx!==undefined&&!e.slide){const m=hyp(e.hx,e.hy)||1,fx=p.vx*.10+e.hx/m,fy=p.vy*.10+e.hy/m;q.fs=clamp(-wrap(Math.atan2(back?-fx:fx,back?-fy:fy)-p.h),-1.25,1.25)}else if(!R&&S.run&&(e&&e.p==p||p.wr))q.fs=clamp(-wrap(Math.atan2(S.run.x-p.x,S.run.y-p.y)-p.h),-1.6,1.6);if(R&&S.cst=='dive'&&e&&e.lay)start_('fallF',1.15,8.5);else if(back)start_(e&&e.big||Math.random()<.3?'slip':'fallB',1.45,back&&!(e&&e.big)?6:4);else start_('fallF',R||e&&e.p==p?.92:1.15,0)}}
+ if(p.fall>0&&R&&S.res&&S.res.slide){if(!q.down){q.down=1;q.fs=0;q.act=null;q.sld=(S.run.x*7|0)&1;if(v>1)p.h=Math.atan2(p.vx,p.vy)}}
+ else if(p.fall>0){if(!q.down&&q.dv&&q.act&&q.act.c=='fallF'){/* a dive that found nothing: the same flight lands on the chest and skids */q.down=1;q.dv=0;q.fs=0;q.act.rate=1.05;q.act.to=52}else if(!q.down){const e=S.res;let back=p.lay!==undefined&&!e?!p.lay:e&&e.slide&&R?1:0;if(p.lay!==undefined&&!e||back);else if(R&&e&&e.hx!==undefined)back=(e.hx*Math.sin(p.h)+e.hy*Math.cos(p.h))<-1;else if(!R&&!(e&&e.p==p||p.wr))back=Math.random()<.5;q.down=1;q.fs=rnd(-.5,.5);if(R&&e&&e.hx!==undefined&&!e.slide){const m=hyp(e.hx,e.hy)||1,fx=p.vx*.10+e.hx/m,fy=p.vy*.10+e.hy/m;q.fs=clamp(-wrap(Math.atan2(back?-fx:fx,back?-fy:fy)-p.h),-1.25,1.25)}else if(!R&&S.run&&(e&&e.p==p||p.wr))q.fs=clamp(-wrap(Math.atan2(S.run.x-p.x,S.run.y-p.y)-p.h),-1.6,1.6);if(R&&S.cst=='dive'&&e&&e.lay)start_('fallF',1.15,8.5);else if(back)start_(e&&e.big||Math.random()<.3?'slip':'fallB',1.45,back&&!(e&&e.big)?6:4);else start_('fallF',R||e&&e.p==p?.92:1.15,0)}}
  else{if(q.down){q.down=0;if(!(q.act&&q.act.c=='getup'))q.act=null;q.up=.5}
   if(S.ph=='kick'&&p==S.qb&&S.k.stage!='aim'){if(!q.kk){q.kk=1;start_('kick',1.5)}}else q.kk=0;
   if(R&&S.burst>0&&!q.bk){q.bk=1;if(S.dir){const rt=S.dir*Math.cos(p.h)>0;S.spin&&S.ph=='run'?start_(rt?'spinR':'spinL',1.75):start_(rt?'cutR':'cutL',q.sp2=1.65)}else if(S.hurd&&S.ph=='run'){q.hj=.5;start_('leap',1.3,6)}else start_('drive',1.25,8)}if(!(S.burst>0))q.bk=0;
   if(R&&S.ph!='dead'&&v>5&&(!q.act||q.act.c!='leap')&&!(S.burst>0)){for(const o of S.all)if(o!=p&&o.fall>0){const dx=o.x-p.x,dy=o.y-p.y,a=(dx*p.vx+dy*p.vy)/v;if(a>.5&&a<2&&Math.abs(dx*p.vy-dy*p.vx)/v<.8){start_('leap',1.35,8);break}}}
   if(p.stun>.05&&!p.dive&&!q.act&&S.ph!='pre')start_('stumble',1.3,rnd(12));if(R&&S.wob>0&&!q.act)start_('stumble',1.6,4,46);
-  if(p.dive>0&&!q.dv){q.dv=1;start_('dive',1.9,6)}if(!(p.dive>0))q.dv=0}
- if(p.fall>0&&p.fall<.6&&!dead&&q.act&&q.act.c!='getup')start_('getup',1.35);
- if(q.act){q.act.f+=D*60*q.act.rate;if(q.act.f>=q.act.to){if(p.fall>0)q.act.f=q.act.to;else q.act=null}if(q.act&&dead&&!p.fall&&q.act.c!='dive'&&v<2&&!q.act.cel)q.act=null}
+  if(p.dive>0&&!q.dv){q.dv=1;start_('dive',1.9,15)}if(p.dive>0&&q.act&&q.act.c=='dive'&&q.act.f>24)start_('fallF',.62,0,10);if(!(p.dive>0))q.dv=0}
+ if(q.act&&q.act.c=='stumble'&&!(p.stun>0)&&!(S.wob>0)&&!p.fall&&q.act.f>14)q.act=null;
+ if(p.fall>0&&p.fall<.72&&!dead&&q.act&&q.act.c!='getup')start_('getup',1.12);
+ if(q.act){q.act.f+=D*60*q.act.rate;if(q.act.f>=q.act.to){if(p.fall>0||p.dive>0)q.act.f=q.act.to;else q.act=null}if(q.act&&dead&&!p.fall&&q.act.c!='dive'&&v<2&&!q.act.cel)q.act=null}
  if(S.ph=='pre'&&!p.fall&&!(q.act&&q.act.c=='getup'))q.act=null;
  // the release starts the clock on the throw; a pump fake runs the first part of it
  q.lg=null;if(p.role=='qb'){const a=p.arm||0;if(a>.4&&!((q.pa||0)>.4)&&!fresh0){q.th=0;q.pm=undefined;q.off=null}else if(a>.2&&!((q.pa||0)>.2))q.pm=0;q.pa=a;if(q.th!==undefined&&((q.th+=D)>1.15||p.fall>0||S.ph=='pre'))q.th=undefined;if(q.pm!==undefined&&(q.pm+=D)>.34)q.pm=undefined}else q.th=q.pm=undefined;
  // ---- overlay ----
  Mk.fill(0);let jump=0,quick=0;const cr=b&&S.ph=='air'&&b.w==p?b.T-b.t:9,lob=b&&(b.type=='lob'||b.vz>8.2),A=q.act;
  if(q.hj>0){q.hj-=D;jump=Math.max(0,Math.sin((1-q.hj/.5)*PI))*.62}
- if(A){clipUp(A.c,A.f,1);quick=2}
+ if(p.fall>0&&R&&S.res&&S.res.slide){slidePose(q,p,S.dt,v);quick=1}
+ else if(A){clipUp(A.c,A.f,1);quick=2}
  else if(S.ph=='kick'&&p==S.hold)stance({tor:-.62,yaw:.35,hd:.35,tl:1.5,tr:-.12,kl:1.72,kr:1.62,ul:.95,ur:1.05,fl:.5,fr:.35,zl:.1,zr:-.05});
  else if(S.ph=='kick'&&p==S.qb&&S.k.stage=='aim'){if(S.k.type=='punt')stance({tor:-.12,hd:.1,tl:.18,tr:.05,kl:.3,kr:.22,ul:.95,ur:.95,fl:.95,fr:.95,zl:.05,zr:-.05});else stance({tor:-.16,hd:.22,tl:.3,tr:-.12,kl:.36,kr:.2,ul:.05,ur:.05,fl:.25,fr:.25,zl:-.12,zr:.12})}
  else if(p.push&&S.ph=='kick'){stance({tor:-.6,hd:.5,tl:.8,tr:.2,kl:1.05,kr:.9,ul:1.45,ur:1.45,fl:.6,fr:.6,zl:-.12,zr:.12})}
