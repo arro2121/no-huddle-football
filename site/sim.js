@@ -211,7 +211,7 @@ function land(){
  if(S.me&&G.poss){if(u&&myPick(b,u,o))return}else if(u&&u.jq){const r=hyp(u.x-b.tx,u.y-b.ty);if(r<2.1+xp_('ball')*.16+(S.tk>0?.6:0)){u.catch=.6;if(u.jq==2&&r<Math.min(1.4+xp_('ball')*.14,o+.2+Math.max(0,xp_('ball'))*.1)+(S.tk>0?.8:0))return b.ty>=100?end('int',b.ty,{p:u}):runBack(u,'int');if(Math.random()<(u.jq==2?1:.85))return end('inc',0,{why:u.jq==2?'Perfect swat':'Swatted away',mine:1})}}
  const J=!G.poss&&b.jq>0?b.jq:0;
  // thrown straight at a defender: he is closer to it than your man, so it is his ball to drop
- if(!J&&c&&d<1&&d<o-.2&&!(c.fall>0)&&!S.jm){const pi=clamp(.80-d*.24+(ab(c,'hawk')?.12:0)-(ab(w,'jump')?.12:0)-(b.type=='bullet'?.08:0),0,.9)*(G.poss?c==S.me?.4:.62:1);if(Math.random()<pi)return b.ty>=100?end('int',b.ty,{p:c}):runBack(c,'int');if(Math.random()<.6){tip_(b,1);return end('inc',0,{why:'Almost picked off'})}}
+ if(!J&&c&&d<1.2&&d<o-.2&&!(c.fall>0)&&!S.jm){const pi=G.poss&&c==S.me?.35:o>1.2||d<.6?.92:.72;if(Math.random()<pi)return b.ty>=100?end('int',b.ty,{p:c}):runBack(c,'int');if(Math.random()<.6){tip_(b,1);return end('inc',0,{why:'Almost picked off'})}}
  // laying out for it: full stretch, down where he lands
  if(b.how=='dive'&&o<=.75)b.how=S.cst='low';
  if(b.how=='dive'&&o<2.5+J*.25){const pc=(.80-(o-.75)*.26-(d<1.3?.24:0)+h*.1+J*.13)*(G.poss?.9:1);if(Math.random()<pc){w.x=lerp(w.x,b.tx,.6);w.y=lerp(w.y,b.ty,.6);S.run=w;w.catch=.42;w.fall=9;emit('catch',{keep:0,how:'dive'});S.how='catch';if(b.ty>=100)return end('td',100,{how:'catch',lay:1});return end('tackle',Math.max(w.y,b.ty),{p:null,lay:1,great:1})}w.fall=1.3;w.stun=1.1;return end('inc',0,{why:'Just out of reach'})}
@@ -378,7 +378,7 @@ function step_(dt){
   else if(d.z){const[zx,zy,zr]=d.z;let tx=zx,ty=zy,bd=zr;for(const w of S.wr){const r=hyp(w.x-zx,(w.y-zy)*(d.deep&&w.y>zy?.15:1));if(r<bd){bd=r;tx=lerp(zx,w.x,.72);ty=d.deep?Math.max(zy-2,w.y+2.2):lerp(zy,w.y,.6)}}go(d,tx,Math.min(ty,108),d.spd*(d.deep?1:.86),dt,17)}
  }
  if(S.ph=='air'){b.t+=dt;if(!b.how&&b.T-b.t<.66)howCatch(b);const k=Math.min(1,b.t/b.T);b.x=lerp(b.x0,b.tx,k);b.y=lerp(b.y0,b.ty,k);b.z=b.z0+b.vz*b.t-5.35*b.t*b.t;if(b.dz){const e=clamp((b.t-b.t1)/(b.T-b.t1),0,1);b.z+=b.dz*e*e*(3-2*e)}
-  if(k>.2&&k<.9)for(const d of S.db){const top=d.leap>0?3.3:2.45;if(b.z<top&&!d.tried&&!(d.stun>0||d.fall>0)&&hyp(d.x-b.x,d.y-b.y)<(d.leap>0?1.3:.75)){d.tried=1;d.catch=.4;const r=Math.random(),/* right into his hands, not just past his fingertips */sq=segD(d,b)<.42&&b.z>.5&&b.z<2.25;if(r<(d==S.me?.05:d.leap>0?.3:sq?(G.poss?.34:.52)+(ab(d,'hawk')?.14:0):.13))return runBack(d,'int');if(r<(d.leap>0?.95:.5)){tip_(b,1);return end('inc',0,{why:'Tipped away',mine:d==S.me?1:0})}}}
+  if(k>.2&&k<.9)for(const d of S.db){const top=d.leap>0?3.3:2.45;if(b.z<top&&!d.tried&&!(d.stun>0||d.fall>0)&&hyp(d.x-b.x,d.y-b.y)<(d.leap>0?1.3:.75)){d.tried=1;d.catch=.4;const r=Math.random(),/* right into his hands, not just past his fingertips */sq=segD(d,b)<.42&&b.z>.5&&b.z<2.25;if(r<(d==S.me?.05:d.leap>0?.3:sq?.9:.13))return runBack(d,'int');if(r<(d.leap>0?.95:.5)){tip_(b,1);return end('inc',0,{why:'Tipped away',mine:d==S.me?1:0})}}}
   if(k>=1)land()}
  else if(S.ph=='run')carry(dt);
  if(S.ph=='dead'){S.dt+=dt;{const b=S.ball,v=b&&b.dv;if(v&&S.res&&S.res.type=='inc'){v[2]-=10.7*dt;b.x+=v[0]*dt;b.y+=v[1]*dt;b.z+=v[2]*dt;if(b.z<.14){b.z=.14;v[2]=Math.abs(v[2])*.5;v[0]=v[0]*.6+rnd(-.9,.9);v[1]=v[1]*.6+rnd(-.9,.9);if(v[2]<.7)v[2]=v[0]=v[1]=0}}}for(const p of S.def)if(!cele(p))go(p,p.x,p.y,0,dt,8);
