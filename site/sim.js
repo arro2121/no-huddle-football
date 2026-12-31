@@ -202,12 +202,16 @@ function myPick(b,u,o){const r=hyp(u.x-b.tx,u.y-b.ty),k=xp_('ball');if(!u.jq||r>
  const p=u.jq==2&&r<1.35?clamp(.16+k*.075+clamp(beat_,-.6,1.4)*.22+(cut?.05:0)+(b.type=='lob'?.06:0)+(S.tk>0?.15:0),.05,.62):.03;
  if(Math.random()<p){S.cst=u.leap>0?'high':'catch';if(Math.random()<.35)S.bob=.36;if(b.ty>=100)end('int',b.ty,{p:u});else runBack(u,'int');return 1}
  if(Math.random()<(u.jq==2?.96:.76)-Math.max(0,r-1.1)*.25){const dr=u.jq==2&&beat_>.15&&r<1.1&&Math.random()<.45;tip_(b,!dr);end('inc',0,{why:dr?'Almost picked':u.jq==2?'Broken up by you':'Swatted away',mine:1});return 1}return 0}
+// how far a defender stands from the line the ball is flying on
+function segD(d,b){const x=b.tx-b.x0,y=b.ty-b.y0,l=hyp(x,y)||1;return Math.abs((d.x-b.x0)*y-(d.y-b.y0)*x)/l}
 function land(){
  let b=S.ball,q=S.qb,near=a=>a.map(p=>[p.stun>0?99:hyp(p.x-b.tx,p.y-b.ty),p]).sort((p,q)=>p[0]-q[0])[0],[o,w]=near(S.wr.filter(w=>w.role!='rb')),[d,c]=near(S.db),h=G.poss==0?up('hands'):0,u=S.u;if(c!=u||!G.poss&&!live2())d=Math.max(0,d+(S.play.rpo?S.rk>0?.55:-.45:S.play.fl?S.old?-1.5:-.35:0));
  /* on the green circle and tapped on time: nobody else has a chance at it. Mistimed, it is a normal ball */if(S.gold&&!(b.jq==2&&b.w&&b.w!=S.me)){if(b.w!=S.me||b.jq!=2)S.gold=0,S.lost=1}const kn=G.poss?0:S.kn||0;if(S.gold&&b.w!=S.me&&kn>.45&&d<2.6&&Math.random()<(kn-.35)*.62){S.gold=0;S.jm=1}if(S.gold&&b.w==S.me)return myCatch(b,c,d);if(S.gold){const W=b.w;W.x=lerp(W.x,b.tx,.7);W.y=lerp(W.y,b.ty,.7);for(const c of S.db)if(hyp(c.x-W.x,c.y-W.y)<1.9)c.stun=Math.max(c.stun||0,W==S.me?.2:.75);S.cst=b.how||'one';S.gt=.95;if(b.ty>=100){S.run=W;W.catch=1;return end('td',100,{how:'catch',gold:1})}return start(W,W==S.me?.6:.97)}
  if(Math.abs(b.tx)>HX||b.ty>110)return end('inc',0,{why:'Out of bounds'});
  if(S.me&&G.poss){if(u&&myPick(b,u,o))return}else if(u&&u.jq){const r=hyp(u.x-b.tx,u.y-b.ty);if(r<2.1+xp_('ball')*.16+(S.tk>0?.6:0)){u.catch=.6;if(u.jq==2&&r<Math.min(1.4+xp_('ball')*.14,o+.2+Math.max(0,xp_('ball'))*.1)+(S.tk>0?.8:0))return b.ty>=100?end('int',b.ty,{p:u}):runBack(u,'int');if(Math.random()<(u.jq==2?1:.85))return end('inc',0,{why:u.jq==2?'Perfect swat':'Swatted away',mine:1})}}
  const J=!G.poss&&b.jq>0?b.jq:0;
+ // thrown straight at a defender: he is closer to it than your man, so it is his ball to drop
+ if(!J&&c&&d<1&&d<o-.2&&!(c.fall>0)&&!S.jm){const pi=clamp(.80-d*.24+(ab(c,'hawk')?.12:0)-(ab(w,'jump')?.12:0)-(b.type=='bullet'?.08:0),0,.9)*(G.poss?c==S.me?.4:.62:1);if(Math.random()<pi)return b.ty>=100?end('int',b.ty,{p:c}):runBack(c,'int');if(Math.random()<.6){tip_(b,1);return end('inc',0,{why:'Almost picked off'})}}
  // laying out for it: full stretch, down where he lands
  if(b.how=='dive'&&o<=.75)b.how=S.cst='low';
  if(b.how=='dive'&&o<2.5+J*.25){const pc=(.80-(o-.75)*.26-(d<1.3?.24:0)+h*.1+J*.13)*(G.poss?.9:1);if(Math.random()<pc){w.x=lerp(w.x,b.tx,.6);w.y=lerp(w.y,b.ty,.6);S.run=w;w.catch=.42;w.fall=9;emit('catch',{keep:0,how:'dive'});S.how='catch';if(b.ty>=100)return end('td',100,{how:'catch',lay:1});return end('tackle',Math.max(w.y,b.ty),{p:null,lay:1,great:1})}w.fall=1.3;w.stun=1.1;return end('inc',0,{why:'Just out of reach'})}
@@ -216,7 +220,7 @@ function land(){
  let sh=0;if(d<2.2){const ax=c.x-w.x,ay=c.y-w.y,bx=b.tx-q.x,by=b.ty-q.y,l=hyp(ax,ay)*hyp(bx,by)||1;sh=(ax*bx+ay*by)/l}
  const lob=b.type=='lob';let p=d<1.9?.96-(1.9-d)*(sh>.35?.26:.44)*(lob?.85:1)+h*.1-(d<o?.12:0):b.type=='bullet'&&b.T<.45?.93:.985;p-=Math.max(0,o-.6)*.18;p+=J==2?(1-p)*.62:J?(1-p)*.25:!G.poss&&b.jq<0?-.05:0;if(b.how=='high'&&d<1.9)p+=.05;if(w.fire)p+=.10;if(w==S.me&&!G.poss){p-=(J?0:.16)+[.34,.05,0,0][S.tl_||0];if(!S.tl_)p=Math.min(p,.34)}if(!G.poss&&d<2.4)p-=S.X*KN.con;const jb=ab(w,'jump')&&d<1.9,sh_=ab(w,'sure');if(jb)p+=.17;if(sh_)p+=.07;if(!sh_)p-=S.wz==2?.055:S.wz==3?.03:S.wz==6&&b.T>1.35?.07:0;if(kn>.1&&w!=S.me)p-=d<2.8?kn*.36:kn*.14;
  if(Math.random()<p){if(jb||sh_&&d<1.6)abS(w);w.vx||(w.vx=0);const f=hyp(w.vx,w.vy)/w.spd,H=b.how,keep=H=='over'?.97:H=='toe'?.25:J==2&&f>.5?.95:f>.8&&o<.9?.84:.35;S.cst=H||'catch';if(J<2&&d<1.6&&Math.random()<.3)S.bob=.36;if(b.ty>=100){S.run=w;w.catch=1;return end('td',100,{how:'catch'})}return start(w,keep*(1-.7*Math.min(1,kn)))}
- tip_(b,d<1.9);const hk=ab(c,'hawk');return d<(hk?1.5:1)&&sh<.35&&Math.random()<(lob?.3:.2)*(hk?2.1:1)*(G.poss&&G.cs_&&G.cs_.take?1+.45*G.cs_.take:1)*(G.poss?c==S.me?.25:.45:1)?runBack(c,'int'):end('inc',0,{why:kn>.45&&d<2.8?'They jumped the route':d<1.9?'Broken up':'Dropped'});
+ tip_(b,d<1.9);const hk=ab(c,'hawk');return d<(hk?1.5:1)&&sh<.35&&Math.random()<(lob?.40:.30)*(hk?1.8:1)*(G.poss&&G.cs_&&G.cs_.take?1+.45*G.cs_.take:1)*(G.poss?c==S.me?.25:.45:1)?runBack(c,'int'):end('inc',0,{why:kn>.45&&d<2.8?'They jumped the route':d<1.9?'Broken up':'Dropped'});
 }
 let LDIF=-1;
 const DIFN=['Rookie','Pro','All-Pro'],dif=()=>live2()?1:LDIF>=0?LDIF:typeof save!='undefined'&&save&&save.dif!==undefined?save.dif:DIF0;let DIF0=1;
@@ -374,7 +378,7 @@ function step_(dt){
   else if(d.z){const[zx,zy,zr]=d.z;let tx=zx,ty=zy,bd=zr;for(const w of S.wr){const r=hyp(w.x-zx,(w.y-zy)*(d.deep&&w.y>zy?.15:1));if(r<bd){bd=r;tx=lerp(zx,w.x,.72);ty=d.deep?Math.max(zy-2,w.y+2.2):lerp(zy,w.y,.6)}}go(d,tx,Math.min(ty,108),d.spd*(d.deep?1:.86),dt,17)}
  }
  if(S.ph=='air'){b.t+=dt;if(!b.how&&b.T-b.t<.66)howCatch(b);const k=Math.min(1,b.t/b.T);b.x=lerp(b.x0,b.tx,k);b.y=lerp(b.y0,b.ty,k);b.z=b.z0+b.vz*b.t-5.35*b.t*b.t;if(b.dz){const e=clamp((b.t-b.t1)/(b.T-b.t1),0,1);b.z+=b.dz*e*e*(3-2*e)}
-  if(k>.2&&k<.9)for(const d of S.db){const top=d.leap>0?3.3:2.45;if(b.z<top&&!d.tried&&hyp(d.x-b.x,d.y-b.y)<(d.leap>0?1.3:.75)){d.tried=1;d.catch=.4;const r=Math.random();if(r<(d==S.me?.05:d.leap>0?.2:.07))return runBack(d,'int');if(r<(d.leap>0?.95:.5)){tip_(b,1);return end('inc',0,{why:'Tipped away',mine:d==S.me?1:0})}}}
+  if(k>.2&&k<.9)for(const d of S.db){const top=d.leap>0?3.3:2.45;if(b.z<top&&!d.tried&&!(d.stun>0||d.fall>0)&&hyp(d.x-b.x,d.y-b.y)<(d.leap>0?1.3:.75)){d.tried=1;d.catch=.4;const r=Math.random(),/* right into his hands, not just past his fingertips */sq=segD(d,b)<.42&&b.z>.5&&b.z<2.25;if(r<(d==S.me?.05:d.leap>0?.3:sq?(G.poss?.34:.52)+(ab(d,'hawk')?.14:0):.13))return runBack(d,'int');if(r<(d.leap>0?.95:.5)){tip_(b,1);return end('inc',0,{why:'Tipped away',mine:d==S.me?1:0})}}}
   if(k>=1)land()}
  else if(S.ph=='run')carry(dt);
  if(S.ph=='dead'){S.dt+=dt;{const b=S.ball,v=b&&b.dv;if(v&&S.res&&S.res.type=='inc'){v[2]-=10.7*dt;b.x+=v[0]*dt;b.y+=v[1]*dt;b.z+=v[2]*dt;if(b.z<.14){b.z=.14;v[2]=Math.abs(v[2])*.5;v[0]=v[0]*.6+rnd(-.9,.9);v[1]=v[1]*.6+rnd(-.9,.9);if(v[2]<.7)v[2]=v[0]=v[1]=0}}}for(const p of S.def)if(!cele(p))go(p,p.x,p.y,0,dt,8);
