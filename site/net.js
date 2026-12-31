@@ -33,23 +33,28 @@ const CODE_='BCDFGHJKMNPQRTVWXZ23456789',code_=t=>String(t||'').toUpperCase().sp
 // Every message is the sender's whole state with a number on it, so the newest one wins whichever line it came by.
 function wsRoom(code,how,cb,far){
  const id=far?far.t:Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>(b%36).toString(36)).join(''),me={},L=new Set();let ws=null,them=null,open=0,dead=0,tm=0,last='',at=0,t0=0;
- let pc=null,dc=null,gen=0,tries=0,seq=0,rn=-1,ri='',rt=0,rat=0,rtt=0,wsS='',wsAt=0,key='',cut=0,cq=[];
+ let pc=null,dc=null,gen=0,tries=0,seq=0,rn=-1,ri='',rt=0,rat=0,rtt=0,wsS='',wsAt=0,key='',cut=0,cq=[],kn=-1,lq=0,pq=0,dq=[],bad=0,bt=0,fl=0,up=0;
  const now_=()=>performance.now(),direct=()=>!!dc&&dc.readyState=='open',say=()=>{for(const f of L)f[0]()},bye=()=>{if(pc){const p=pc;pc=dc=null;try{p.close()}catch(e){}}};
  const end=w=>{if(dead)return;dead=1;document.removeEventListener('visibilitychange',vis);clearInterval(hb);clearTimeout(tm);bye();for(const f of L)f[1]&&f[1](w);cb(w)};
  const up_=()=>ws&&ws.readyState==1;
+ // A direct line can die without saying so, and then still counts as open for half a minute. So each phone tells the other the number
+ // of the last update that came by the direct line. If answers stay out, or many updates get lost, the server line carries
+ // everything at full speed at once, and a line that stays silent is torn down and dialled again.
+ const weak=n=>{const late=dq.length&&n-dq[0][1]>Math.min(400,rtt)+110;if(late){if(!bad){bad=1;bt=n}}else bad=0;return bad||pq>.12};
+ const ack=k=>{let i=0;while(i<dq.length&&dq[i][0]<=k)i++;if(i)dq.splice(0,i)};
  const push=force=>{tm=0;if(dead||!up_()&&!direct())return;const s=JSON.stringify(me),n=now_(),same=s==last;if(!force&&same&&n-at<900&&s==wsS)return;
-  const k=(me.gm&&me.gm.g?me.gm.g.v:'')+JSON.stringify([me.su,me.rx]),m=`{"n":${++seq},"i":"${id.slice(0,6)}","t":${Math.round(n)},"e":[${Math.round(rt)},${rat?Math.round(n-rat):-1}],"d":${s}}`,d=direct();
-  if(d&&(!same||force||n-at>=900)&&dc.bufferedAmount<9000)try{dc.send(m)}catch(e){}
-  if(up_()&&(force||!d||k!=key||s!=wsS&&n-wsAt>240)&&(force||ws.bufferedAmount<3000)){ws.send(m);wsS=s;wsAt=n;key=k}last=s;at=n};
- const got=t=>{let m;try{m=JSON.parse(t)}catch(x){return}if(!m||typeof m!='object')return;if(m.$e)return far&&far.end(m.$e);if(m.$)return far?0:signal(m.$);if(typeof m.n!='number'||!m.d||typeof m.d!='object')return;if(m.i!==ri){ri=m.i;rn=-1}if(m.n<=rn)return;rn=m.n;const n=now_();rt=num(m.t);rat=n;
+  const k=(me.gm&&me.gm.g?me.gm.g.v:'')+JSON.stringify([me.su,me.rx]),m=`{"n":${++seq},"i":"${id.slice(0,6)}","t":${Math.round(n)},"e":[${Math.round(rt)},${rat?Math.round(n-rat):-1}],"k":[${kn},${lq.toFixed(2)}],"d":${s}}`,d=direct(),wk=d&&weak(n);
+  if(d&&(!same||force||n-at>=900)&&dc.bufferedAmount<9000)try{dc.send(m);if(up&&dq.length<200)dq.push([seq,n])}catch(e){}
+  if(up_()&&(force||!d||k!=key||wk&&n-wsAt>=24||s!=wsS&&n-wsAt>240)&&(force||ws.bufferedAmount<3000)){ws.send(m);wsS=s;wsAt=n;key=k}last=s;at=n};
+ const got=(t,by)=>{let m;if(t.startsWith('{"n":')){const q=parseInt(t.slice(5,17)),c=t.indexOf('"i":"');if(ri&&t.substr(c+5,ri.length+1)==ri+'"'){if(by&&q>kn){const g=kn<0?0:q-kn-1;lq+=((g>0&&g<40?g/(g+1):0)-lq)*.05;kn=q}if(q<=rn)return}}try{m=JSON.parse(t)}catch(x){return}if(!m||typeof m!='object')return;if(m.$e)return far&&far.end(m.$e);if(m.$)return far?0:signal(m.$);if(typeof m.n!='number'||!m.d||typeof m.d!='object')return;if(m.i!==ri){ri=m.i;rn=-1;kn=by?m.n:-1;lq=pq=0;dq=[];up=0}if(Array.isArray(m.k)){up=1;ack(num(m.k[0],-1));pq=num(m.k[1])}if(m.n<=rn)return;rn=m.n;const n=now_();rt=num(m.t);rat=n;
   if(Array.isArray(m.e)&&m.e[1]>=0){const r=n-num(m.e[0])-num(m.e[1]);if(r>=0&&r<3000)rtt=rtt?rtt+(r-rtt)*(r<rtt?.2:.06):r}them={peer:'them',sameTab:false,kind:'viewer',presence:m.d,updatedAt:n};say()};
  const sig=o=>{if(up_())ws.send(JSON.stringify({$:o}))};
  // setting up the direct line; the person who made the game calls, the other answers
  const line=g=>{bye();if(typeof RTCPeerConnection!='function')return null;gen=g;cq=[];const p=pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]}),c=dc=p.createDataChannel('play',{negotiated:true,id:1,ordered:false,maxRetransmits:0});
-  c.onmessage=e=>{if(p==pc&&typeof e.data=='string')got(e.data)};c.onopen=()=>{if(p==pc){tries=0;push(1)}};c.onclose=()=>{if(p!=pc)return;pc=dc=null;if(cut){them=null;say()}else again()};
+  c.onmessage=e=>{if(p==pc&&typeof e.data=='string')got(e.data,1)};c.onopen=()=>{if(p==pc){tries=0;dq=[];bad=0;lq=pq=0;kn=-1;push(1)}};c.onclose=()=>{if(p!=pc)return;pc=dc=null;if(cut){them=null;say()}else again()};
   p.onicecandidate=e=>{if(p==pc&&e.candidate)sig({g,c:e.candidate.toJSON()})};p.onconnectionstatechange=()=>{if(p==pc&&p.connectionState=='failed'){bye();if(cut){them=null;say()}else again()}};return p};
- const call_=async()=>{if(how!='new'||dead||direct()||++tries>4)return;try{const p=line(Date.now());if(!p)return;await p.setLocalDescription(await p.createOffer());if(p==pc)sig({g:gen,o:p.localDescription.sdp})}catch(e){bye()}};
- const again=()=>setTimeout(()=>{if(!dead&&!cut&&them)call_()},1500*(tries+1));
+ const call_=async()=>{if(how!='new'||dead||direct())return;if(++tries>4){if(tries==5)setTimeout(()=>{tries=2;if(!dead&&!cut&&them)call_()},20000);return}try{const p=line(Date.now());if(!p)return;await p.setLocalDescription(await p.createOffer());if(p==pc)sig({g:gen,o:p.localDescription.sdp})}catch(e){bye()}};
+ const again=()=>setTimeout(()=>{if(!dead&&!cut&&them)call_()},1500*(tries+1)+Math.min(15000,3000*fl));
  const signal=async s=>{try{if(typeof s.o=='string'){const p=line(num(s.g));if(!p)return;await p.setRemoteDescription({type:'offer',sdp:s.o});await p.setLocalDescription(await p.createAnswer());if(p==pc){sig({g:gen,a:p.localDescription.sdp});for(const c of cq.splice(0))await p.addIceCandidate(c)}}
    else if(s.g!==gen||!pc)return;else if(typeof s.a=='string'){const p=pc;await p.setRemoteDescription({type:'answer',sdp:s.a});for(const c of cq.splice(0))await p.addIceCandidate(c)}
    else if(s.c){if(pc.remoteDescription)await pc.addIceCandidate(s.c);else cq.push(s.c)}}catch(e){}};
@@ -57,7 +62,7 @@ function wsRoom(code,how,cb,far){
   w.onopen=()=>{if(w!=ws)return;t0=0;push(1);if(!open){open=1;setTimeout(()=>{if(!dead&&w==ws&&w.readyState==1)cb('open')},0)}};
   w.onmessage=e=>{if(w!=ws)return;if(e.data=='hi'){cut=0;push(1);tries=0;call_();return}if(e.data=='by'){cut=1;if(!direct()){them=null;say()}return}got(e.data)};
   w.onclose=e=>{if(w!=ws||dead)return;if(e.code==4003||e.code==4004)return end(e.code==4003?'full':'nobody');const n=now_();if(!t0)t0=n;if(n-t0>(open?22000:6000)&&!direct())return end('lost');setTimeout(()=>{if(!dead)link(open?'back':h)},open?700:1500)}};
- const hb=setInterval(()=>{push();if(cut&&them&&now_()-rat>2500){bye();them=null;say()}},250);
+ const hb=setInterval(()=>{push();if(direct()&&bad&&dq.length>8&&now_()-bt>2500&&rat&&now_()-rat<1500){bad=0;dq=[];fl++;bye();again()}if(cut&&them&&now_()-rat>2500){bye();them=null;say()}},250);
  // phones cut the line while another app is open, so dial again on the way back
  let hid=0;const vis=()=>{if(document.hidden)hid=Date.now();else if(hid&&!dead&&open&&Date.now()-hid>2500){hid=0;t0=0;const o=ws;link('back');try{o.close()}catch(e){}}};document.addEventListener('visibilitychange',vis);link(how);
  const R={code,raw:o=>{if(up_())ws.send(JSON.stringify(o))},net:()=>({ms:rtt/2,direct:direct()}),presence:async(x,fast)=>{for(const k in x)x[k]===null?delete me[k]:me[k]=x[k];const w=(direct()||fast?12:26)-(now_()-at);if(w<=0){clearTimeout(tm);push()}else if(!tm)tm=setTimeout(push,w)},
