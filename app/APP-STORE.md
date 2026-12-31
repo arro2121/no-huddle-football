@@ -42,7 +42,7 @@ CAREER
 Start in high school as a quarterback, running back, receiver, linebacker or cornerback. Earn offers, run the combine, get drafted and play your way to a statue. Then play as your son and try to beat your own numbers.
 
 MY TEAM
-Win games, choose player cards and build a lineup. There are 160 fictional players to collect. You always see a card before you take it, and points only come from playing.
+Win games, open packs and build a lineup from 1,000 cards of fictional players. Take on 36 challenges and climb ten divisions. Points only come from playing, and every pack shows its odds.
 
 320 LEVELS
 Short challenges in 32 stadiums. They get hard. Most people will not finish them all.
@@ -85,7 +85,8 @@ Do you collect data? Yes. Is any of it used to track people? No, for every one o
 ## Age rating answers
 
 - Violence: none beyond normal football tackles. Everything else: none.
-- Gambling, contests, loot boxes: none.
+- Gambling and contests: none.
+- Loot boxes: decide this one with an adult. My Team has random card packs. They cost points earned by playing and can never be bought with money. Apple describes loot boxes as random items "for purchase" and does not say whether earned points count. Answering Yes is the careful choice and raises the age rating to at least 13. If you answer No, explain it in the review notes: "Card packs are bought only with points earned in games. No real money, no in-app purchases. Odds are shown before opening."
 - Messages or chat between players: none. Names in online play are made up by the game. Someone who joins with an invite code sees the name you type.
 - Friends can watch each other's online games. They see the game and nothing else.
 - Web browsing: none.
