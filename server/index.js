@@ -198,6 +198,9 @@ export class Lobby extends DurableObject {
     if (!this.sql.exec('PRAGMA table_info(matches)').toArray().some(c => c.name === 'f')) this.sql.exec('ALTER TABLE matches ADD COLUMN f INT NOT NULL DEFAULT 0');
     // wk: what a friend needs to watch this match: the key, the first six characters of each seat, who picks first, and the kind of match
     if (!this.sql.exec('PRAGMA table_info(matches)').toArray().some(c => c.name === 'wk')) this.sql.exec("ALTER TABLE matches ADD COLUMN wk TEXT NOT NULL DEFAULT ''");
+    // trades: a gives card g (rated gr, spot gs) for any card at spot s rated mn or better. f: only this friend may answer. st: 0 open, 1 traded, 2 taken back or expired.
+    // b answered with card c. da and db: each side has written the result down
+    this.sql.exec("CREATE TABLE IF NOT EXISTS trades(id TEXT PRIMARY KEY, a TEXT NOT NULL, g INT NOT NULL, gr INT NOT NULL, gs INT NOT NULL DEFAULT 0, s INT NOT NULL, mn INT NOT NULL, f TEXT NOT NULL DEFAULT '', t INT NOT NULL, st INT NOT NULL DEFAULT 0, b TEXT NOT NULL DEFAULT '', c INT NOT NULL DEFAULT 0, bt INT NOT NULL DEFAULT 0, da INT NOT NULL DEFAULT 0, db INT NOT NULL DEFAULT 0)");
     this.sql.exec('CREATE TABLE IF NOT EXISTS cups(id TEXT PRIMARY KEY, t INT NOT NULL, st INT NOT NULL, s TEXT NOT NULL)');
   }
   at(w) { return w.deserializeAttachment() || {} }
@@ -241,6 +244,7 @@ export class Lobby extends DurableObject {
     // the game stays connected in the background for people with friends, so friends can see each other. It is not counted as looking for a game
     if (m.a === 'bg' || m.a === 'fg') { ws.serializeAttachment({ ...at, q: 0, b: m.a === 'bg' ? 1 : 0, p: 0 }); if (at.p) this.palsNear(at.id); if (m.a === 'fg') this.top(ws); return this.count() }
     if (m.a === 'st') { const p = [0, 1, 2].includes(m.p) ? m.p : 0; if (p !== (at.p || 0)) { ws.serializeAttachment({ ...at, p }); this.palsNear(at.id) } return }
+    if (typeof m.a === 'string' && /^t(po|mi|cx|dn|ls|kk)$/.test(m.a)) return this.trade(ws, at, m, now);
     if (typeof m.a === 'string' && /^f(ls|add|ok|no|inv|acc|dec|wat)$/.test(m.a)) return this.friend(ws, at, m, now);
     if (m.a === 'cup' || m.a === 'cupg' || m.a === 'cupr' || m.a === 'cupx') return this.cup(ws, at, m, now);
     if (m.a === 'top') { this.tell(ws, { me: this.card(this.row(at.id)) }); return this.top(ws) }
@@ -262,7 +266,7 @@ export class Lobby extends DurableObject {
       return this.tell(ws, { me: this.card(this.row(p.id)), bk: m.i, d });
     }
     // the player asked for everything about them to be deleted
-    if (m.a === 'forget') { this.sql.exec('DELETE FROM players WHERE id=?', at.id); this.sql.exec('DELETE FROM matches WHERE a=? OR b=?', at.id, at.id); this.sql.exec('DELETE FROM bots WHERE p=?', at.id); this.sql.exec('DELETE FROM friends WHERE a=? OR b=?', at.id, at.id); { const c = this.cupOf(at.id); if (c) this.cupQuit(c, at.id) } this.tell(ws, { bye: 1 }); ws.serializeAttachment({ gone: 1 }); try { ws.close(4002, 'deleted') } catch (e) {} return this.count() }
+    if (m.a === 'forget') { this.sql.exec('DELETE FROM players WHERE id=?', at.id); this.sql.exec('DELETE FROM matches WHERE a=? OR b=?', at.id, at.id); this.sql.exec('DELETE FROM bots WHERE p=?', at.id); this.sql.exec('DELETE FROM friends WHERE a=? OR b=?', at.id, at.id); this.sql.exec('DELETE FROM trades WHERE a=? AND st<>1', at.id); this.sql.exec("UPDATE trades SET a='', da=1 WHERE a=?", at.id); this.sql.exec("UPDATE trades SET b='', db=1 WHERE b=?", at.id); this.sql.exec('DELETE FROM trades WHERE da=1 AND (db=1 OR st=2)'); { const c = this.cupOf(at.id); if (c) this.cupQuit(c, at.id) } this.tell(ws, { bye: 1 }); ws.serializeAttachment({ gone: 1 }); try { ws.close(4002, 'deleted') } catch (e) {} return this.count() }
     if (m.a === 'name') { this.sql.exec('UPDATE players SET name=? WHERE id=?', newName(), at.id); return this.tell(ws, { me: this.card(this.row(at.id)) }) }
   }
   top(ws) { this.tell(ws, { top: this.sql.exec('SELECT name,r,w,l FROM players WHERE w+l>0 AND sm=? ORDER BY r DESC, w DESC LIMIT 25', month()).toArray().map(p => [p.name, Math.round(p.r), p.w, p.l]) }) }
@@ -292,6 +296,33 @@ export class Lobby extends DurableObject {
     if (!o) return this.tell(ws, { rn: m.id });
     if (x.ag === m.id && now - x.at < 60000) { const a = this.row(them), b = this.row(at.id); if (a && b) { await this.open(o, a, ws, b, MODES.includes(m.m) ? m.m : 'draft'); return this.count() } }
     ws.serializeAttachment({ id: at.id, g: at.g, b: at.b, p: at.p, q: 0, ag: m.id, at: now }); this.tell(o, { ra: m.id });
+  }
+  // ---- card trades. The server only remembers who offered what; it never learns more about anyone than the made up name ----
+  trades(w) {
+    const id = this.at(w).id; this.sql.exec('UPDATE trades SET st=2 WHERE st=0 AND t<?', Date.now() - 7 * 864e5);
+    this.tell(w, { tm: this.sql.exec('SELECT id,st,c FROM trades WHERE a=? AND da=0', id).toArray().map(x => [x.id, x.st, x.c]), tt: this.sql.exec('SELECT id,g,c FROM trades WHERE b=? AND st=1 AND db=0', id).toArray().map(x => [x.id, x.g, x.c]) });
+  }
+  trade(ws, at, m, now) {
+    const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, one = i => typeof i === 'string' && /^[a-f0-9]{16}$/.test(i) ? this.sql.exec('SELECT * FROM trades WHERE id=?', i).toArray()[0] : null;
+    if (m.a === 'tmi') return this.trades(ws);
+    if (m.a === 'tls') return this.tell(ws, { tb: this.sql.exec("SELECT * FROM trades WHERE st=0 AND t>? AND a<>? AND (f='' OR f=?) ORDER BY f<>'' DESC, t DESC LIMIT 60", now - 7 * 864e5, at.id, at.id).toArray().map(x => { const p = this.row(x.a); return p ? [x.id, x.g, x.gr, x.s, x.mn, p.name, x.f ? 1 : 0] : null }).filter(Boolean) });
+    if (m.a === 'tpo') {
+      if (typeof m.i !== 'string' || !/^[a-f0-9]{16}$/.test(m.i) || !int(m.g, 0, 20000) || !int(m.gr, 55, 99) || !int(m.s, 0, 9) || !int(m.mn, Math.max(55, m.gr - 3), m.gr + 3)) return this.tell(ws, { te: 'fit' });
+      if (one(m.i)) return this.trades(ws);
+      if (this.sql.exec('SELECT COUNT(*) c FROM trades WHERE a=? AND st=0', at.id).one().c >= 5) return this.tell(ws, { te: 'full' });
+      let f = ''; if (m.f !== undefined) { const o = typeof m.f === 'string' && this.sql.exec('SELECT id FROM players WHERE fc=?', m.f).toArray()[0], k = o && this.pal(at.id, o.id); if (!k || !k.ok) return this.tell(ws, { te: 'fit' }); f = o.id }
+      this.sql.exec('INSERT INTO trades(id,a,g,gr,s,mn,f,t) VALUES(?,?,?,?,?,?,?,?)', m.i, at.id, m.g, m.gr, m.s, m.mn, f, now); return this.trades(ws);
+    }
+    const x = one(m.i); if (!x) return this.trades(ws);
+    if (m.a === 'tcx') { if (x.a === at.id) this.sql.exec('UPDATE trades SET st=2 WHERE id=? AND st=0', x.id); return this.trades(ws) }
+    if (m.a === 'tdn') { if (!x.st) return; this.sql.exec(x.a === at.id ? 'UPDATE trades SET da=1 WHERE id=?' : x.b === at.id ? 'UPDATE trades SET db=1 WHERE id=?' : 'UPDATE trades SET st=st WHERE id=?', x.id); this.sql.exec('DELETE FROM trades WHERE id=? AND da=1 AND (db=1 OR st=2)', x.id); return }
+    // answering an offer: first come, first served, ten a day
+    if (x.st === 1 && x.b === at.id) return this.trades(ws);
+    if (x.st || x.t < now - 7 * 864e5) return this.tell(ws, { te: 'gone' });
+    if (x.a === at.id || x.f && x.f !== at.id || !int(m.c, 0, 20000) || m.c === x.g || !int(m.r, x.mn, x.gr + 3)) return this.tell(ws, { te: 'fit' });
+    let d = at.td && at.td[0] === Math.floor(now / 864e5) ? at.td[1] : 0; if (d >= 10) return this.tell(ws, { te: 'day' });
+    this.sql.exec('UPDATE trades SET st=1, b=?, c=?, bt=? WHERE id=? AND st=0', at.id, m.c, now, x.id); ws.serializeAttachment({ ...at, td: [Math.floor(now / 864e5), d + 1] });
+    this.trades(ws); const o = this.sock(x.a); if (o) this.trades(o);
   }
   // ---- friends. You add someone with the code they give you, and nothing is shared until they accept ----
   code(p) { if (p.fc) return p.fc; const A = 'BCDFGHJKMNPQRTVWXZ23456789'; for (let i = 0; i < 9; i++) { const c = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => A[b % 26]).join(''); if (!this.sql.exec('SELECT 1 FROM players WHERE fc=?', c).toArray().length) { this.sql.exec('UPDATE players SET fc=? WHERE id=?', c, p.id); return c } } return '' }

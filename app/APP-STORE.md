@@ -42,7 +42,7 @@ CAREER
 Start in high school as a quarterback, running back, receiver, linebacker or cornerback. Earn offers, run the combine, get drafted and play your way to a statue. Then play as your son and try to beat your own numbers.
 
 MY TEAM
-Win games, open packs and build a lineup from more than 3,000 cards of fictional players in 45 sets, each with its own art. Beat 45 showdown teams, finish daily goals, climb ten divisions and play your lineup against anyone online. Points only come from playing, and every pack shows its odds.
+Win games, open packs and build a lineup from more than 3,000 cards of fictional players in 45 sets, each with its own art. Beat 45 showdown teams, finish daily goals, climb ten divisions and trade cards and play your lineup against anyone online. Points only come from playing, and every pack shows its odds.
 
 320 LEVELS
 Short challenges in 32 stadiums. They get hard. Most people will not finish them all.
@@ -88,6 +88,7 @@ Do you collect data? Yes. Is any of it used to track people? No, for every one o
 - Gambling and contests: none.
 - Loot boxes: decide this one with an adult. My Team has random card packs. They cost points earned by playing and can never be bought with money. Apple describes loot boxes as random items "for purchase" and does not say whether earned points count. Answering Yes is the careful choice and raises the age rating to at least 13. If you answer No, explain it in the review notes: "Card packs are bought only with points earned in games. No real money, no in-app purchases. Odds are shown before opening."
 - Messages or chat between players: none. Names in online play are made up by the game. Someone who joins with an invite code sees the name you type.
+- Players can swap cards in My Team by leaving an offer. There is no message and no money, only the card and a name the game made up.
 - Friends can watch each other's online games. They see the game and nothing else.
 - Web browsing: none.
 
