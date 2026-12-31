@@ -134,7 +134,7 @@ function throwTo(a,err=0){if(flBusy()){S.aim=null;if(!G.poss&&typeof pop=='funct
 function pumpFake(a){if(!S.pump||S.ph!='pass')return;S.pump=0;S.qb.arm=.3;for(const d of S.db){if(d.rush)continue;const r=hyp(d.x-a.x,d.y-a.y);if(d.z?r<16:r<8&&Math.random()<.5){d.bite=d.z?.8:.5;d.bx=a.x;d.by=a.y}}emit('pump')}
 // a wet ball or a hard hit can knock it loose on any tackle
 function loose_(o){const R=S.run,d=o&&o.p;if(!R||!d||o.lay||G.pat||S.ph!='run'||R==S.qb&&S.scr&&S.rb)return 0;const k=((S.wz==2?.016:S.wz==3?.007:0)+(ab(d,'hitter')?.05:0)+(G.poss&&G.cs_&&G.cs_.take||0)*.022)*(ab(R,'sure')?.25:1);if(!k||Math.random()>=k)return 0;for(const q of S.def)q.wr=0;S.wrap=null;if(d.ab=='hitter')abS(d);d.dive=0;fumble(R,Math.sign(R.x-d.x)||1,.4);return 1}
-function end(type,y,o){if(S.ph=='dead')return;if(type=='tackle'&&loose_(o))return;if(type=='sack'&&o&&ab(o.p,'sacker'))abS(o.p);S.ph='dead';S.res={type,y,...o};S.dt=0;lateFlag();S.pen=S.flag?ruling(S.flag):null;bkNote(S.res);emit('end',S.res)}
+function end(type,y,o){if(S.ph=='dead')return;if(type=='tackle'&&loose_(o))return;if(type=='sack'&&o&&ab(o.p,'sacker'))abS(o.p);S.ph='dead';S.paid=0;S.res={type,y,...o};S.dt=0;lateFlag();S.pen=S.flag?ruling(S.flag):null;bkNote(S.res);emit('end',S.res)}
 // ---- penalties: side 'o' or 'd', yards, spot = where a pass foul happened, tack = added to the end of the play, first = automatic first down ----
 const refsOn=()=>!live2()&&!G.pat&&!S.ko&&S.ph!='kick'&&!S.k,easy=()=>G.nd!==undefined&&G.left!==undefined;
 // full games are called to about three flags: the refs look harder when they are behind that pace, and stop there
@@ -483,7 +483,7 @@ function onside(){G.ko=0;G.los=6;G.first=100;G.down=1;lineup(PLAY0,'c3');const g
  S.loose={x:g*1,y:65,z:.2,vx:g*rnd(2.2,3.6),vy:-rnd(OSV-1.1,OSV+1.1),vz:rnd(6.2,7.4),t:-.5};S.ball=null;pickNear(g*6,58)}
 const kickoff=p=>{give(p,35);G.ko=1};
 function give(p,los){G.poss=p;G.los=clamp(los,1,99);G.down=1;G.first=Math.min(100,G.los+10);G.fresh=1}
-function after(){G.tu=0;
+function after(){G.tu=0;S.paid=1;
  if(S.pen&&S.pen.acc)return enforce();
  const r=S.res,p=G.poss,L=G.los,lead=G.sc[p]-G.sc[1-p];let msg='';
  if(G.pat){if(r.type=='td')G.sc[p]+=2;else if(r.type=='fg'&&r.good)G.sc[p]+=1;G.pat=0;kickoff(1-p)}

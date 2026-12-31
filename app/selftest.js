@@ -2,7 +2,7 @@
 (async () => {
   const say = (...a) => console.log('SELFTEST ' + a.join(' ')), wait = ms => new Promise(r => setTimeout(r, ms));
   const until = async (f, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { let v; try { v = f() } catch (e) {} if (v) return v; await wait(60) } throw new Error('Waited too long for ' + f) };
-  const shot = async n => { await wait(500); say('SHOT', n); await wait(3500) };
+  const shot = async n => { await wait(500); say('SHOT', n); await wait(9000) };
   addEventListener('error', e => say('ERROR', e.message, (e.error && e.error.stack || '').slice(0, 300))); addEventListener('unhandledrejection', e => say('ERROR', e.reason && (e.reason.stack || e.reason)));
   const fps = async n => { let k = 0, on = 1, worst = 0, l = 0; const f = t => { k++; if (l) worst = Math.max(worst, t - l); l = t; if (on) requestAnimationFrame(f) }; requestAnimationFrame(f); await wait(4000); on = 0; say('FPS', n, (k / 4).toFixed(1), 'worst', worst.toFixed(0), 'ms, picture', quality.toFixed(2)) };
   const press = (type, x, y) => $('c').dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerType: 'touch' }));

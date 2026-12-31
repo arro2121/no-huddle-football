@@ -28,24 +28,24 @@ No Huddle Football
 Call it, throw it, win it
 
 **Promotional text**
-Run a team through 17 weeks and the playoffs, live a whole career from high school to the pros, or climb 320 levels. New: rivals who hunt you down and one Rewind a game.
+Build one team for 20 years, live a whole career from high school to the pros, climb 320 levels, or draft a team and play people online.
 
 **Description**
 Take the snap, read the defense and make the throw.
 
 No Huddle Football is a 3D football game made for one thumb. Pull back to aim, let go to throw, then drag and swipe to break tackles. Every pass is your skill, not a dice roll.
 
-SEASON
-Run a team through 17 weeks and the playoffs. Draft, trade, build your stadium and chase MVP. Hurt a rival's pride and he may come looking for you.
+DYNASTY
+Build one team for 20 years. Draft, trade, hire coaches and handle the phones on deadline day. Coach the All-Star Game, chase titles and leave a legacy.
 
 CAREER
-Start in high school as a quarterback, running back, receiver, linebacker or cornerback. Earn offers, get drafted and play your way to a statue.
+Start in high school as a quarterback, running back, receiver, linebacker or cornerback. Earn offers, run the combine, get drafted and play your way to a statue. Then play as your son and try to beat your own numbers.
 
 320 LEVELS
 Short challenges in 32 stadiums. They get hard. Most people will not finish them all.
 
 PLAY PEOPLE
-Send a friend a code, or draft a team against someone your level and climb the rankings.
+Tap three cards at a time to draft a team, or jump into a match where every player is a 99 or an 80. Climb the rankings, enter the online playoffs, add friends and watch their games live. If nobody is around, a computer opponent steps in.
 
 YOUR PLAYBOOK
 Draw your own plays, change routes at the line, run options, flea flickers and fakes. Careful: the defense learns what you like.
@@ -56,7 +56,9 @@ Spin the camera around your best plays and share them as a video.
 No ads. No purchases. No account. Everything except online play works with no connection.
 
 **Keywords** (100 letters at most)
-quarterback,touchdown,season,career,playbook,gridiron,sports,offline,multiplayer,draft,3d,american
+quarterback,touchdown,dynasty,career,playbook,gridiron,sports,offline,multiplayer,draft,3d,american
+
+**Pictures** The `store` folder next to this file has seven, already in the size Apple asks for on large iPhones (1320 by 2868). Upload them in order. Apple shrinks them for smaller phones.
 
 **Category** Games, then Sports. Second choice: Action.
 
@@ -73,7 +75,7 @@ quarterback,touchdown,season,career,playbook,gridiron,sports,offline,multiplayer
 Do you collect data? Yes. Is any of it used to track people? No, for every one of these.
 
 - **User ID**: a random code for online play. App functionality. Linked to the player.
-- **Gameplay content**: online rating, wins and losses. App functionality. Linked to the player.
+- **Gameplay content**: online rating, wins and losses, friends list. App functionality. Linked to the player.
 - **Customer support**: what someone writes in a bug report. App functionality. Not linked.
 - **Other diagnostic data**: phone type and errors, only sent with a bug report. App functionality. Not linked.
 
@@ -81,9 +83,10 @@ Do you collect data? Yes. Is any of it used to track people? No, for every one o
 
 - Violence: none beyond normal football tackles. Everything else: none.
 - Gambling, contests, loot boxes: none.
-- Messages or chat between players: none. A friend sees the name you type.
+- Messages or chat between players: none. Names in online play are made up by the game. Someone who joins with an invite code sees the name you type.
+- Friends can watch each other's online games. They see the game and nothing else.
 - Web browsing: none.
 
 ## Notes for the reviewer
 
-No sign in is needed. All single player modes work offline. To see online play, tap Online draft on the home screen. If nobody is waiting, a computer opponent of the same level steps in. To delete all online data, open Settings and tap Delete everything and start over.
+No sign in is needed. All single player modes work offline. To see online play, tap Play online on the home screen, then Find a match. If nobody is waiting, a computer opponent of the same level steps in. To delete all online data, open Settings and tap Delete everything and start over.

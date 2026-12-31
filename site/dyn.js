@@ -13,7 +13,7 @@ const dyGt=()=>{const k=FR.dg?FR.dg.k:6;return k==4?'Win the '+BOWL:k==3?'Make t
 const line_=()=>FR.ros.map((p,s)=>p.inj>0&&FR.bn&&FR.bn[s]?FR.bn[s]:p),out_=p=>p.inj>90?'Out for the year':`Out ${p.inj} ${p.inj==1?'week':'weeks'}`;
 function hurt(p,s,w){if(!p||p.inj>0)return;p.inj=w;(FR.nw_=FR.nw_||[]).push([p.id,w])}
 const hurtW=()=>{const r=Math.random(),m=FR.fac.med||0,w=r<.55?1:r<.8?2:r<.94?4:8;return Math.max(1,Math.round(w*(1-m*.12)))};
-function dyWeek(played){FR.nw_=[];for(const L of[FR.ros,FR.bn])for(const p of L)if(p&&p.inj>0)p.inj--;
+function dyWeek(played){FR.nw_=[];for(const L of[FR.ros,FR.bn||[]])for(const p of L)if(p&&p.inj>0)p.inj--;
  FR.ros.forEach((p,s)=>{if(p.inj>0)return;const k=(played&&s<5?0:.020)*(1+Math.max(0,p.age-29)*.15)*(1-.11*(FR.fac.med||0));if(Math.random()<k)hurt(p,s,hurtW())});
  if(played&&G.hrt)for(const s in G.hrt){const p=FR.ros[s];if(p&&p.id==G.hrt[s][0]&&!(p.inj>0))hurt(p,+s,G.hrt[s][1])}
  // it happens to everyone: a star on the other side can miss your game too
